@@ -23,7 +23,8 @@ from pathlib import Path
 import typer
 
 from . import compose as compose_mod
-from . import ledger, metrics, rules as rules_mod
+from . import journal, ledger, metrics, playbook as playbook_mod, rules as rules_mod
+from . import style as style_mod
 from .db import connect, init_db
 
 app = typer.Typer(add_completion=False, help="达人筛选与触达管道（本地优先）")
@@ -31,6 +32,7 @@ app = typer.Typer(add_completion=False, help="达人筛选与触达管道（本�
 DEFAULT_DB = Path("creatorops.db")
 DEFAULT_RULES = Path("rules")
 DEFAULT_TEMPLATES = Path("templates")
+DEFAULT_ARCHIVES = Path("archives")
 
 
 def _ctx(db: Path, rules_dir: Path):
@@ -171,15 +173,23 @@ def compose(
     handle: str = typer.Option(...),
     stage: str = typer.Option("first_touch", help="first_touch / pricing_bridge"),
     lang: str = typer.Option("fr"),
-    template: Path = typer.Option(DEFAULT_TEMPLATES),
+    channel: str = typer.Option("dm", help="dm / email"),
+    tier: str = typer.Option(None, help="档位 P0–P3，用于收窄路由"),
+    route_id: str = typer.Option(None, "--route", help="强制指定 playbook 路由 id"),
+    template_name: str = typer.Option(None, "--template-name", help="跳过路由，直接指定模板文件"),
+    template: Path = typer.Option(DEFAULT_TEMPLATES, help="模板目录"),
     out: Path = typer.Option(None, help="写入文件；不传则打印"),
     var: list[str] = typer.Option(None, help="模板变量 key=value，可多次传"),
-    channel: str = typer.Option("dm", help="dm / email"),
+    archive_dir: Path = typer.Option(DEFAULT_ARCHIVES, help="一人一档目录（读最近沟通用）"),
+    context_entries: int = typer.Option(3, help="回看最近几条沟通"),
+    style_check: bool = typer.Option(True, "--style/--no-style", help="跑文风体检（软提示）"),
+    strict_style: bool = typer.Option(False, help="文风提示按硬违规处理（仍然只拦，不发）"),
     db: Path = typer.Option(DEFAULT_DB),
+    rules_dir: Path = typer.Option(DEFAULT_RULES),
 ) -> None:
-    """按模板生成草稿，跑硬约束校验并入库。"""
-    conn, r = _ctx(db, DEFAULT_RULES)
-    brand = rules_mod.load_brand(DEFAULT_RULES)
+    """按路由选模板生成草稿：先读历史，再渲染，硬约束 + 文风体检，入库。"""
+    conn, r = _ctx(db, rules_dir)
+    brand = rules_mod.load_brand(rules_dir)
     context = {k: v for k, v in (kv.split("=", 1) for kv in (var or []))}
     context.setdefault("signature", (brand.get("signatures") or {}).get(lang, ""))
     context.setdefault("sender_name", brand.get("sender_name", ""))
@@ -187,8 +197,54 @@ def compose(
     context.setdefault("display", brand.get("display", ""))
     context.setdefault("brand", brand.get("name", ""))
     context.setdefault("product_line", brand.get("product_line", ""))
+    if channel == "email":
+        context.setdefault("subject", f"Partenariat — {brand.get('display', '')}")
 
-    tpl = f"{stage}.{lang}.j2"
+    # —— 话术路由 ——
+    tpl = template_name
+    route_def: dict = {}
+    if not tpl:
+        try:
+            if route_id:
+                pool = [x for x in (r["playbook"].get("routes") or []) if x.get("id") == route_id]
+                if not pool:
+                    typer.secho(f"playbook 里没有路由 {route_id}", fg="red")
+                    raise typer.Exit(2)
+                route_def = pool[0]
+            else:
+                route_def = playbook_mod.route(
+                    r["playbook"], stage=stage, channel=channel, lang=lang, tier=tier
+                )
+        except playbook_mod.RouteError as exc:
+            typer.secho(str(exc), fg="red")
+            raise typer.Exit(2)
+        tpl = route_def["template"]
+        miss = playbook_mod.missing_vars(route_def, context)
+        if miss:
+            typer.secho(f"路由 {route_def.get('id')} 需要这些变量：{', '.join(miss)}", fg="red")
+            typer.secho("用 --var key=value 补，例如 --var evidence=\"ta série sur les vans\"", fg="yellow")
+            raise typer.Exit(2)
+        typer.secho(f"路由：{route_def.get('id')} → {tpl}", fg="cyan")
+
+    # —— 先读历史，再动笔 ——
+    arc_path, arc_rows = journal.read_recent(archive_dir, handle, context_entries)
+    if arc_rows:
+        typer.secho(f"最近沟通（{arc_path.name}）：", fg="cyan")
+        for row in arc_rows:
+            typer.echo(f"  {row['time']}  {row['channel']}  {row['direction']}  {row['summary'][:70]}")
+    else:
+        db_rows = ledger.recent_events(conn, handle, context_entries)
+        if db_rows:
+            typer.secho("最近沟通（台账）：", fg="cyan")
+            for row in db_rows:
+                typer.echo(f"  {row['at'][:16]}  {row['channel'] or '-'}  {row['summary'][:70]}")
+        else:
+            typer.secho("没有历史沟通记录（首联）", fg="yellow")
+
+    used = ledger.used_templates(conn, handle)
+    if r["playbook"].get("repeat_guard") and route_def.get("id") in used:
+        typer.secho(f"重复提示：@{handle} 之前已经用过 {route_def.get('id')}，考虑换一套说法", fg="yellow")
+
     try:
         body = compose_mod.render(template, tpl, context)
     except Exception as exc:  # 模板缺变量等
@@ -196,7 +252,14 @@ def compose(
         raise typer.Exit(2)
 
     violations = compose_mod.validate(body, r["compose"], brand, channel=channel, lang=lang)
-    draft_id = ledger.save_draft(conn, handle=handle, stage=stage, lang=lang, body=body, violations=violations)
+    warnings = style_mod.lint(body, lang=lang, channel=channel) if style_check else []
+    if ledger.find_handle(conn, handle) is None:
+        ledger.upsert_creator(conn, handle=handle, status="candidate")
+        typer.secho(f"提示：台账里没有 @{handle}，已按候选自动登记", fg="yellow")
+    draft_id = ledger.save_draft(
+        conn, handle=handle, stage=stage, lang=lang, body=body,
+        violations=violations, template_id=(route_def.get("id") or tpl),
+    )
 
     if out:
         out.write_text(body, encoding="utf-8")
@@ -204,10 +267,18 @@ def compose(
     else:
         typer.echo(body)
 
+    if warnings:
+        typer.secho("文风体检（提示，不拦）：", fg="yellow")
+        for w in warnings:
+            typer.secho(f"  · {w}", fg="yellow")
+
     if violations:
         typer.secho("校验未通过：", fg="red")
         for v in violations:
             typer.secho(f"  · {v}", fg="red")
+        raise typer.Exit(1)
+    if strict_style and warnings:
+        typer.secho("--strict-style：文风提示按违规处理", fg="red")
         raise typer.Exit(1)
     typer.secho(f"校验通过（{len(body)} 字符）", fg="green")
 
@@ -218,12 +289,20 @@ def send(
     stage: str = typer.Option("first_touch"),
     channel: str = typer.Option("dm", help="dm / email"),
     draft_id: int = typer.Option(None),
+    template_id: str = typer.Option(None, help="本次用的模板/路由 id，用于防重复与追溯"),
     db: Path = typer.Option(DEFAULT_DB),
 ) -> None:
     """记录一次发送（本工具不代发；status=pending，等 verify）。"""
     conn, _ = _ctx(db, DEFAULT_RULES)
+    if ledger.find_handle(conn, handle) is None:
+        ledger.upsert_creator(conn, handle=handle, status="candidate")
     try:
         sid = ledger.record_send(conn, handle=handle, stage=stage, channel=channel, draft_id=draft_id)
+        ledger.record_event(
+            conn, handle=handle, stage=stage, channel=channel, direction="out",
+            template_id=template_id,
+            summary=f"发送 {stage}（send_id={sid}，待回执判定）",
+        )
     except ValueError as exc:
         typer.secho(str(exc), fg="red")
         raise typer.Exit(2)
@@ -372,6 +451,82 @@ def seed(
             ledger.save_score(conn, item["handle"], res)
             typer.echo(f"@{item['handle']}: {res['total']} → {res['tier']}")
     typer.secho(f"已灌入 {len(data.get('creators', []))} 条", fg="green")
+
+
+@app.command()
+def timeline(
+    handle: str = typer.Option(...),
+    n: int = typer.Option(5, help="最近几条"),
+    archive_dir: Path = typer.Option(DEFAULT_ARCHIVES, help="一人一档目录"),
+    db: Path = typer.Option(DEFAULT_DB),
+    from_db: bool = typer.Option(False, "--from-db", help="只读台账，不读档案文件"),
+) -> None:
+    """看这个人的最近沟通（档案优先，档案没有就回退台账）。"""
+    if not from_db:
+        path, rows = journal.read_recent(archive_dir, handle, n)
+        if rows:
+            typer.secho(f"{path}（最近 {len(rows)} 条）", fg="cyan")
+            for row in rows:
+                typer.echo(f"{row['time']}  {row['channel']}  {row['direction']}  {row['summary']}")
+            return
+        typer.secho(f"没找到 @{handle} 的档案，改读台账", fg="yellow")
+    conn, _ = _ctx(db, DEFAULT_RULES)
+    rows = ledger.recent_events(conn, handle, n)
+    if not rows:
+        typer.echo("台账里也没有记录。")
+        return
+    for row in rows:
+        typer.echo(f"{row['at'][:16]}  {row['channel'] or '-'}  {row['summary']}")
+
+
+@app.command()
+def log(
+    handle: str = typer.Option(...),
+    summary: str = typer.Option(..., help="一句摘要（谁说了什么 / 我方做了什么）"),
+    channel: str = typer.Option("IG", help="IG / 邮箱 / TikTok"),
+    direction: str = typer.Option("out", help="out 我方 / in 对方 / note 备注"),
+    stage: str = typer.Option(None),
+    template_id: str = typer.Option(None),
+    at: str = typer.Option(None, help="时间，默认现在；写 2026-12-10 14:30"),
+    archive_dir: Path = typer.Option(DEFAULT_ARCHIVES, help="一人一档目录"),
+    db: Path = typer.Option(DEFAULT_DB),
+) -> None:
+    """往「一人一档」的时间线追加一行，同时记台账（档案不存在只记台账）。"""
+    conn, _ = _ctx(db, DEFAULT_RULES)
+    ledger.record_event(
+        conn, handle=handle, summary=summary, channel=channel,
+        direction=direction if direction in {"out", "in", "note"} else "out",
+        stage=stage, template_id=template_id, at=at,
+    )
+    wrote = "台账"
+    try:
+        path, added = journal.append_row(
+            archive_dir, handle, summary=summary, channel=channel, direction=direction, at=at
+        )
+        wrote = f"{path.name}" + ("" if added else "（已存在，未重复写）")
+    except FileNotFoundError:
+        typer.secho(f"提示：没有 @{handle} 的档案文件，只记了台账", fg="yellow")
+    typer.secho(f"已记录：@{handle} · {summary[:60]} → {wrote}", fg="green")
+
+
+@app.command()
+def style(
+    file: Path = typer.Option(..., "--file", help="要体检的文本文件"),
+    lang: str = typer.Option("fr"),
+    channel: str = typer.Option("dm"),
+    strict: bool = typer.Option(False, help="有提示就 exit 1（给 CI/脚本用）"),
+) -> None:
+    """对一段成稿跑文风体检（去 AI 味），只提示不修改。"""
+    body = Path(file).read_text(encoding="utf-8")
+    warnings = style_mod.lint(body, lang=lang, channel=channel)
+    if not warnings:
+        typer.secho("没抓到明显 AI 味。", fg="green")
+        return
+    typer.secho(f"{len(warnings)} 条提示：", fg="yellow")
+    for w in warnings:
+        typer.echo(f"  · {w}")
+    if strict:
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":

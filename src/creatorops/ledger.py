@@ -115,14 +115,57 @@ def latest_score(conn, handle: str) -> dict | None:
     return dict(r) if r else None
 
 
-def save_draft(conn, *, handle: str, stage: str, lang: str, body: str, violations: list[str]) -> int:
+def save_draft(
+    conn, *, handle: str, stage: str, lang: str, body: str, violations: list[str],
+    template_id: str | None = None,
+) -> int:
     with conn:
         cur = conn.execute(
-            """INSERT INTO drafts (handle, stage, lang, body, valid, violations, created_at)
-               VALUES (?,?,?,?,?,?,?)""",
-            (handle, stage, lang, body, 0 if violations else 1, json.dumps(violations, ensure_ascii=False), now()),
+            """INSERT INTO drafts (handle, stage, lang, body, valid, violations, template_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            (
+                handle, stage, lang, body, 0 if violations else 1,
+                json.dumps(violations, ensure_ascii=False), template_id, now(),
+            ),
         )
     return int(cur.lastrowid)
+
+
+def record_event(
+    conn, *, handle: str, summary: str, channel: str | None = None, direction: str = "out",
+    stage: str | None = None, template_id: str | None = None, at: str | None = None,
+) -> int:
+    """记一条沟通事件（与档案时间线同源）。"""
+
+    with conn:
+        cur = conn.execute(
+            """INSERT INTO events (handle, channel, direction, stage, template_id, summary, at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (handle, channel, direction, stage, template_id, summary, at or now()),
+        )
+    return int(cur.lastrowid)
+
+
+def recent_events(conn, handle: str, n: int = 3) -> list[dict]:
+    rows = conn.execute(
+        "SELECT at, channel, direction, stage, template_id, summary FROM events WHERE handle=? ORDER BY at DESC, id DESC LIMIT ?",
+        (handle, n),
+    ).fetchall()
+    return [dict(r) for r in reversed(rows)]
+
+
+def used_templates(conn, handle: str) -> list[str]:
+    """这个人用过的模板/路由：草稿与事件都算（起草过就算用过）。"""
+
+    rows = conn.execute(
+        """SELECT DISTINCT template_id FROM drafts
+           WHERE handle=? AND template_id IS NOT NULL AND template_id<>''
+           UNION
+           SELECT DISTINCT template_id FROM events
+           WHERE handle=? AND template_id IS NOT NULL AND template_id<>''""",
+        (handle, handle),
+    ).fetchall()
+    return [r["template_id"] for r in rows]
 
 
 def record_send(conn, *, handle: str, stage: str, channel: str, draft_id: int | None) -> int:

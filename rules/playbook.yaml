@@ -1,0 +1,57 @@
+# 话术路由（v0.3.0）
+#
+# 作用：compose 不再靠 --stage/--lang 拼文件名，而是按 阶段 × 渠道 × 语言（可再按档位收窄）
+# 命中一条 route，拿到模板 id 与必填变量。命中多条时取 tiers 最窄的那条。
+#
+# 为什么要它：同一个人不同阶段该用不同话术，且要能回答「这个人已经用过哪套」。
+
+version: 1
+
+routes:
+  - id: first_touch_dm_fr
+    stage: first_touch
+    channel: dm
+    lang: fr
+    tiers: []                      # 空 = 全档适用
+    template: first_touch.fr.j2
+    vars: [greeting, evidence, hook, ask]
+    note: 首联私信，只问档期，不谈钱
+
+  - id: first_touch_dm_en
+    stage: first_touch
+    channel: dm
+    lang: en
+    tiers: []
+    template: first_touch.en.j2
+    vars: [greeting, evidence, hook, ask]
+    note: 首联私信（英语市场）
+
+  - id: first_touch_email_fr
+    stage: first_touch
+    channel: email
+    lang: fr
+    tiers: []
+    template: first_touch_email.fr.j2
+    vars: [greeting, evidence, hook, ask]
+    note: 首联邮件，带主题行
+
+  - id: first_touch_email_en
+    stage: first_touch
+    channel: email
+    lang: en
+    tiers: []
+    template: first_touch_email.en.j2
+    vars: [greeting, evidence, hook, ask]
+    note: 首联邮件（英语市场）
+
+  - id: pricing_bridge_dm_fr
+    stage: pricing_bridge
+    channel: dm
+    lang: fr
+    tiers: []
+    template: pricing_bridge.fr.j2
+    vars: [greeting, evidence, stage_line, ask]
+    note: 谈价过渡，先接住对方再给区间，不主动提 15%
+
+# 同一 handle 重复用同一模板时，compose 给出提示（防「上次这套没回，这次还发这套」）
+repeat_guard: true

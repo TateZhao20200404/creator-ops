@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## v0.3.0 — 2026-12-10
+
+补「不断档」：话术路由、一人一档时间线、去 AI 味体检。**升级要点：`compose` 不再拼模板文件名，改按 `playbook.yaml` 路由；动笔前先读历史。**
+
+### 变更
+
+- 新增 `rules/playbook.yaml`（version 1）
+  - 路由维度 `stage × channel × lang`，可选 `tiers` 收窄；命中多条取档位最窄
+  - 每条路由声明 `template` 与 `vars`；缺变量时 `compose` 直接报缺哪些，渲染前就停
+  - `repeat_guard`：同一人重复用同一路由时给提示（防「上次这套没回，这次还发同一套」）
+  - 新增模板 `templates/first_touch_email.fr.j2` / `.en.j2`（带 Objet / Subject 抬头）
+- 新增 `journal.py`（一人一档）
+  - `find_archive`：`<handle>.md` 精确 → 大小写不敏感 → 去空格
+  - `parse_timeline` / `read_recent`：解析「沟通时间线」Markdown 表格
+  - `append_row`：写回表格，同一「时间 + 摘要」不重复写（定时任务可反复跑）；段落缺失时自动补
+- 新增 `style.py`（去 AI 味体检，软提示）
+  - 结构 tell：破折号滥用、清单化、三段并列、单一问句、长句、同开头连排
+  - 词表：中/法/英三份（`dans le cadre de`、`n'hésitez pas à`、`delve`、`赋能` …）
+  - 署名行的 `Tate — Rokid France` 不计入破折号；结尾套话单独识别
+- `db.py`：新表 `events`（沟通事件，与档案同源）+ `drafts.template_id`；旧库自动补列
+- `ledger.py`：`record_event` / `recent_events` / `used_templates`（草稿+事件取并集）
+- CLI
+  - `compose`：路由选模板 → 先读最近 3 条沟通 → 渲染 → 硬校验 → 文风体检 → 入库（记 `template_id`）；台账没有此人时按候选自动登记
+  - 新增 `timeline`（读档案，缺失回退台账）、`log`（写档案时间线 + 台账）、`style`（成稿体检，`--strict` 可接 CI）
+  - `send --template-id`：记录本次所用模板，供防重复与追溯
+
+### 测试
+
+- 52 条（新增 25 条）：路由命中/档位收窄/缺路由报错/缺变量、时间线解析与追加幂等、段落边界不被破坏、缺段落自建、缺档案抛错、文风各规则单独可测、署名破折号豁免
+
 ## v0.2.0 — 2026-12-10
 
 补第 6 维、品牌外置、P1 入池。**升级要点：定档口径从「绝对总分」改为「得分率」，满分 20 → 24。**

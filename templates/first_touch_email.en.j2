@@ -1,0 +1,13 @@
+{# First-touch email (English) — subject line first, one question in the body #}
+Subject: {{ subject | default("Partnership — " ~ brand) }}
+
+{{ greeting }}
+
+I'm {{ sender_name }}, I handle creator partnerships for {{ brand }}. I watched {{ evidence }} — {{ hook }}
+
+{{ product_line }}
+
+Would you be open to {{ ask }}?
+
+Best,
+{{ signature }}

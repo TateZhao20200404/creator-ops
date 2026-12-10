@@ -33,12 +33,22 @@ def load_brand(rules_dir: Path | str) -> dict:
     return {}
 
 
+def load_playbook(rules_dir: Path | str) -> dict:
+    """话术路由表；没有 playbook.yaml 时返回空表（compose 退回按文件名拼）。"""
+
+    p = Path(rules_dir) / "playbook.yaml"
+    if not p.exists():
+        return {"version": 0, "routes": [], "repeat_guard": False}
+    return load_yaml(p)
+
+
 def load_rules(rules_dir: Path | str) -> dict:
     d = Path(rules_dir)
     return {
         "scoring": load_yaml(d / "scoring.yaml"),
         "compose": load_yaml(d / "compose.yaml"),
         "brand": load_brand(d),
+        "playbook": load_playbook(d),
     }
 
 

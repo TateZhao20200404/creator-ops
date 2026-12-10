@@ -64,8 +64,22 @@ CREATE TABLE IF NOT EXISTS drafts (
     body        TEXT NOT NULL,
     valid       INTEGER NOT NULL DEFAULT 0,
     violations  TEXT NOT NULL DEFAULT '[]',
+    template_id TEXT,
     created_at  TEXT NOT NULL
 );
+
+-- 沟通事件：与「一人一档」的 Markdown 时间线同源，便于查「对这人说过什么」
+CREATE TABLE IF NOT EXISTS events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    handle      TEXT NOT NULL,
+    channel     TEXT,
+    direction   TEXT NOT NULL DEFAULT 'out' CHECK (direction IN ('out','in','note')),
+    stage       TEXT,
+    template_id TEXT,
+    summary     TEXT NOT NULL,
+    at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_events_handle ON events(handle, at);
 
 CREATE TABLE IF NOT EXISTS sends (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,6 +111,7 @@ CREATE TABLE IF NOT EXISTS followups (
 # 旧库升级：补齐 v2 新增的列（ALTER 不支持 IF NOT EXISTS，用 PRAGMA 判断）
 MIGRATIONS = {
     "creators": {"discovered_from": "TEXT"},
+    "drafts": {"template_id": "TEXT"},
     "scores": {
         "tier_level": "INTEGER NOT NULL DEFAULT 0",
         "max_total": "INTEGER NOT NULL DEFAULT 24",

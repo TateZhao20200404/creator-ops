@@ -43,7 +43,10 @@ python -m creatorops list
 | `measure --handle X --likes "1200,980,760,..."` | 点赞序列 → 均赞 / 中位 / 爆款率 / 互动率；样本不足自动标 unverified |
 | `score --handle X --relevance 4 --authenticity 3 --tier-level 3 ...` | 六维打分（满分 24）→ 按得分率定档；支持 `--veto` / `--escalate` |
 | `list` | 台账 Markdown 表 |
-| `compose --handle X --stage first_touch --lang fr --var k=v ...` | 渲染草稿 + 校验，存入 drafts 表 |
+| `compose --handle X --stage first_touch --lang fr --var k=v ...` | 按 playbook 路由选模板 → 先读该人最近沟通 → 渲染 + 硬校验 + 文风体检 → 存 drafts |
+| `timeline --handle X -n 5 --archive-dir archives` | 读「一人一档」的最近沟通（档案没有就回退台账） |
+| `log --handle X --summary "..." --direction out --channel IG` | 往档案时间线追加一行，同时记台账（同一时间+摘要不重复写） |
+| `style --file draft.txt --lang fr` | 对成稿跑去 AI 味体检（只提示；`--strict` 时有提示就 exit 1） |
 | `send --handle X --stage first_touch --channel dm` | 登记一次发送（pending），重复登记会被拒绝 |
 | `verify --send-id 1 --ok --evidence "线程 7→8"` | 按最终状态判定成功/失败 |
 | `followup --within 1` | 到期未跟进清单 |
@@ -57,6 +60,7 @@ python -m creatorops list
 - `scoring.yaml` — 六个维度的满分（5/5/4/3/3/4，合计 24）、定档区间（得分率 ≥0.80 P0 / ≥0.60 P1 / ≥0.40 P2 / 其余 P3）、一票否决与升级、指标门槛（均赞门槛、fragile 阈值、爆款倍数）、预算与佣金红线。
 - `compose.yaml` — 字数上限、问句上限、禁词。
 - `brand.yaml` — 品牌名与产品、署名、正文必需片段、身份红线、产品默认描述。**换品牌只改这一个文件**；没有它时回落到 `brand.example.yaml`。
+- `playbook.yaml` — 话术路由：`stage × channel × lang`（可再按档位 `tiers` 收窄）→ 模板文件 + 必填变量。命中多条时取档位最窄的一条；同一人重复用同一路由时 `compose` 会提示换说法。
 
 定档按**得分率**而不是绝对分：以后再加维度或调满分，历史定档仍可比。
 
@@ -67,12 +71,14 @@ python -m creatorops list
 1. **不重复发**：同一个 `handle + stage` 最多一条 `pending`/`sent`（SQLite 部分唯一索引强制）。要再联系就换 stage，例如 `followup_1`。
 2. **不认 toast**：`send` 只写 `pending`；必须 `verify --ok` 才变 `sent`，判据不成立就记 `failed` 并停手。
 3. **缺证据不猜**：打分时没给的维度记 0 并进 `missing`，不自动补中位数。
+4. **不断档**：`compose` 动笔前先读该人最近 3 条沟通（档案优先、台账兜底），`log` 把每次交流写回档案时间线；档案是 Markdown 表格，人看得懂也适合 git diff。
 
 ## Roadmap
 
 - [x] P0：规则引擎 + 指标 + 起草校验 + 台账 + 导出 + 测试
 - [x] P1：`discover` 批量入池与三重去重、`enrich` 采集结果导入（不发网络请求，条款由使用者确认）
 - [ ] P2：邮件通道（SMTP/IMAP）、回执自动核验
+- [x] P1.5：话术路由（playbook.yaml）、一人一档时间线读写（`timeline` / `log`）、去 AI 味体检（`style`）
 - [ ] P3：预算台账、周报生成、话术 A/B 统计
 
 ## 第六维：达人层级匹配度
@@ -88,6 +94,29 @@ python -m creatorops list
 | 0 | 层级与目标不匹配 / 无证据 |
 
 粉丝量只用来算互动率，不参与定档。
+
+## 一人一档与不断档
+
+每位建联的达人一份 Markdown 档案，`compose` / `log` 读写它的「沟通时间线」表格：
+
+```bash
+creatorops timeline --handle alice.demo --archive-dir archives   # 最近说过什么
+creatorops log --handle alice.demo --channel IG --direction out \
+    --summary "首联已发，只问档期" --archive-dir archives --at "2026-12-10 10:20"
+```
+
+档案目录默认 `./archives`，用 `--archive-dir` 指到你的知识库。档案不存在时 `log` 只记台账并提示，不会替你凭空建文件。
+
+## 去 AI 味体检
+
+`style` 把 humanizer 的结构性 tell（破折号、三段并列、清单化、假升华、机器人残留）与本地 15 条清单做成可跑的检查，输出是提示不是拦截：
+
+```bash
+creatorops style --file drafts/alice.txt --lang fr          # 只提示
+creatorops style --file drafts/alice.txt --lang fr --strict # CI 用，有提示就失败
+```
+
+`compose` 默认也会跑一遍（`--no-style` 关掉），`--strict-style` 把它升格为违规。
 
 ## License
 

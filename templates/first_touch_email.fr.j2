@@ -1,0 +1,13 @@
+{# 首联邮件（法语）——主题行单独给，正文只问一个问题 #}
+Objet : {{ subject | default("Partenariat " ~ brand) }}
+
+{{ greeting }}
+
+Je suis {{ sender_name }}, en charge des partenariats créateurs pour {{ brand }}. J'ai regardé {{ evidence }} — {{ hook }}
+
+{{ product_line }}
+
+Seriez-vous disponible pour {{ ask }} ?
+
+Bien à vous,
+{{ signature }}
