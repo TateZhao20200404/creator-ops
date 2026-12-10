@@ -53,5 +53,23 @@ routes:
     vars: [greeting, evidence, stage_line, ask]
     note: 谈价过渡，先接住对方再给区间，不主动提 15%
 
+  - id: followup_1_dm_fr
+    stage: followup_1
+    channel: dm
+    lang: fr
+    tiers: []
+    template: followup_1.dm.fr.j2
+    vars: [greeting, sent_ref, ask]
+    note: 首联无回第一轮：一句话提醒 + 一个具体问题，不复述首联
+
+  - id: followup_1_email_fr
+    stage: followup_1
+    channel: email
+    lang: fr
+    tiers: []
+    template: followup_1.email.fr.j2
+    vars: [greeting, sent_ref, ask]
+    note: 首联无回第一轮（邮件）：带主题行，正文比 DM 略正式
+
 # 同一 handle 重复用同一模板时，compose 给出提示（防「上次这套没回，这次还发这套」）
 repeat_guard: true

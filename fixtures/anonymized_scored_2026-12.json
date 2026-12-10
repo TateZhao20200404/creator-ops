@@ -1,0 +1,343 @@
+{
+  "_note": "脱敏样本：handle 已替换为 cr_NN，粉丝/帖子换区间，均赞取整到 500；正文、笔记、事件、草稿一律不导出。由 scripts/anonymize.py 生成。",
+  "generated_from": "creatorops 本地台账",
+  "count": 12,
+  "creators": [
+    {
+      "id": "cr_01",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": "500–1500",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 4000,
+        "median_likes": 2500,
+        "viral_rate_pct": 17.0,
+        "er_pct": 3.0
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 4,
+          "audience": 4,
+          "price_band": 2,
+          "health": 3,
+          "tier_level": 4
+        },
+        "total": 21,
+        "max_total": 24,
+        "ratio": 0.875,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_02",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": ">3000",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 6000,
+        "median_likes": 2500,
+        "viral_rate_pct": 25.0,
+        "er_pct": 5.6
+      },
+      "score": {
+        "dims": {
+          "relevance": 5,
+          "authenticity": 4,
+          "audience": 4,
+          "price_band": 2,
+          "health": 2,
+          "tier_level": 4
+        },
+        "total": 21,
+        "max_total": 24,
+        "ratio": 0.875,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_03",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "50k–100k",
+      "posts_band": "1500–3000",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 2500,
+        "median_likes": 2000,
+        "viral_rate_pct": 0.0,
+        "er_pct": 2.7
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 3,
+          "tier_level": 4
+        },
+        "total": 20,
+        "max_total": 24,
+        "ratio": 0.833,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_04",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": "<500",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 3500,
+        "median_likes": 3500,
+        "viral_rate_pct": 0.0,
+        "er_pct": 1.9
+      },
+      "score": {
+        "dims": {
+          "relevance": 5,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 3,
+          "tier_level": 3
+        },
+        "total": 20,
+        "max_total": 24,
+        "ratio": 0.833,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_05",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "50k–100k",
+      "posts_band": "unknown",
+      "status": "signed",
+      "metrics": {
+        "avg_likes": null,
+        "median_likes": null,
+        "viral_rate_pct": null,
+        "er_pct": null
+      },
+      "score": {
+        "dims": {
+          "relevance": 5,
+          "authenticity": 4,
+          "audience": 4,
+          "price_band": 3,
+          "health": 1,
+          "tier_level": 3
+        },
+        "total": 20,
+        "max_total": 24,
+        "ratio": 0.833,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_06",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": ">3000",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 4000,
+        "median_likes": 3500,
+        "viral_rate_pct": 0.0,
+        "er_pct": 2.5
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 3,
+          "tier_level": 4
+        },
+        "total": 20,
+        "max_total": 24,
+        "ratio": 0.833,
+        "tier": "P0"
+      }
+    },
+    {
+      "id": "cr_07",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "<50k",
+      "posts_band": "1500–3000",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 1500,
+        "median_likes": 1000,
+        "viral_rate_pct": null,
+        "er_pct": null
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 5,
+          "audience": 4,
+          "price_band": 2,
+          "health": 2,
+          "tier_level": 2
+        },
+        "total": 19,
+        "max_total": 24,
+        "ratio": 0.792,
+        "tier": "P1"
+      }
+    },
+    {
+      "id": "cr_08",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "200k–500k",
+      "posts_band": "<500",
+      "status": "signed",
+      "metrics": {
+        "avg_likes": null,
+        "median_likes": null,
+        "viral_rate_pct": null,
+        "er_pct": null
+      },
+      "score": {
+        "dims": {
+          "relevance": 5,
+          "authenticity": 4,
+          "audience": 4,
+          "price_band": 3,
+          "health": 2,
+          "tier_level": 1
+        },
+        "total": 19,
+        "max_total": 24,
+        "ratio": 0.792,
+        "tier": "P1"
+      }
+    },
+    {
+      "id": "cr_09",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": "unknown",
+      "status": "in_pipeline",
+      "metrics": {
+        "avg_likes": 37000,
+        "median_likes": null,
+        "viral_rate_pct": null,
+        "er_pct": null
+      },
+      "score": {
+        "dims": {
+          "relevance": 5,
+          "authenticity": 4,
+          "audience": 4,
+          "price_band": 3,
+          "health": 2,
+          "tier_level": 1
+        },
+        "total": 19,
+        "max_total": 24,
+        "ratio": 0.792,
+        "tier": "P1"
+      }
+    },
+    {
+      "id": "cr_10",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "<50k",
+      "posts_band": "500–1500",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 1000,
+        "median_likes": 500,
+        "viral_rate_pct": null,
+        "er_pct": null
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 2,
+          "tier_level": 2
+        },
+        "total": 17,
+        "max_total": 24,
+        "ratio": 0.708,
+        "tier": "P1"
+      }
+    },
+    {
+      "id": "cr_11",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": "500–1500",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 1500,
+        "median_likes": 1000,
+        "viral_rate_pct": 8.0,
+        "er_pct": 0.9
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 1,
+          "tier_level": 2
+        },
+        "total": 16,
+        "max_total": 24,
+        "ratio": 0.667,
+        "tier": "P1"
+      }
+    },
+    {
+      "id": "cr_12",
+      "platform": "instagram",
+      "language": "fr",
+      "followers_band": "100k–200k",
+      "posts_band": "1500–3000",
+      "status": "contacted",
+      "metrics": {
+        "avg_likes": 1500,
+        "median_likes": 1000,
+        "viral_rate_pct": 14.0,
+        "er_pct": 1.2
+      },
+      "score": {
+        "dims": {
+          "relevance": 4,
+          "authenticity": 3,
+          "audience": 4,
+          "price_band": 2,
+          "health": 1,
+          "tier_level": 2
+        },
+        "total": 16,
+        "max_total": 24,
+        "ratio": 0.667,
+        "tier": "P1"
+      }
+    }
+  ]
+}

@@ -36,3 +36,18 @@ git diff --cached | rg -i "gmail|outlook|@.*\.(com|fr)|token|secret|cookie" || e
 ```
 
 命中就停下来，别提交。
+
+## 脱敏样本（2026-12-10）
+
+`fixtures/anonymized_scored_*.json` 由 `scripts/anonymize.py` 生成，规则：
+
+| 字段 | 处理 |
+|:--|:--|
+| handle | 换成 `cr_NN`（按得分率降序编号，与真实身份无关） |
+| name / notes | 整列丢弃（含品牌、报价、邮箱） |
+| 粉丝 / 帖子 | 换区间（`<50k`、`50k–100k`、`100k–200k`、`200k–500k`、`>500k`；帖子同上） |
+| 均赞 / 中位 | 取整到 500（保留量级，去掉指纹） |
+| ER / 爆款率 | 保留 1 位小数 |
+| 事件 / 草稿 / 发送记录 | 整表丢弃 |
+
+改动这套规则要同时改 `scripts/anonymize.py` 顶部注释与本表。

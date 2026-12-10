@@ -53,6 +53,16 @@ python -m creatorops list
 | `export --md` / `--watchlist` | 导出可回填知识库的片段 |
 | `seed --file data.json` | 批量灌入（示例与测试用） |
 
+## 把真实结果带进仓库
+
+仓库只存代码和虚构数据，但真实跑过的结果想留档，就跑脱敏导出：
+
+```bash
+python scripts/anonymize.py --db path/to/creatorops.db --out fixtures/anonymized_scored.json
+```
+
+它把 handle 换成 `cr_01…`、粉丝/帖子换区间、均赞取整到 500，**正文、笔记、沟通事件、草稿、发送记录整表丢弃**。当前样本：`fixtures/anonymized_scored_2026-12.json`（12 个真实达人的结构，不含任何可定位信息）。
+
 ## 规则怎么改
 
 全部在 `rules/`：
