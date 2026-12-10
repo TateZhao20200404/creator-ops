@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- creator-ops 本地数据（真实达人信息只在这边，不进仓库）----
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+drafts/
+demo_draft*.txt
+_out/

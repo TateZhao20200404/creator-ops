@@ -1,0 +1,45 @@
+{
+  "_note": "全部为虚构数据，仅用于演示与测试。真实达人数据请留在本地库中，不要提交到仓库。",
+  "creators": [
+    {
+      "handle": "fictif.bricolage",
+      "name": "Atelier Fictif",
+      "platform": "instagram",
+      "language": "fr",
+      "channel": "instagram",
+      "followers": 28000,
+      "posts": 1054,
+      "status": "candidate",
+      "notes": "虚构：DIY/工具类，均赞过线，适合寄样",
+      "likes": [1200, 980, 760, 1500, 890, 640, 1100, 430, 2100, 900, 780, 1010],
+      "dims": { "relevance": 3, "authenticity": 4, "audience": 3, "price_band": 1, "health": 3 }
+    },
+    {
+      "handle": "fictif.voyage",
+      "name": "Deux en Vadrouille",
+      "platform": "instagram",
+      "language": "fr",
+      "channel": "instagram",
+      "followers": 61000,
+      "posts": 233,
+      "status": "candidate",
+      "notes": "虚构：一条爆款拉高均赞，中位很低 → fragile",
+      "likes": [1003, 637, 794, 50, 136, 23000, 297, 227, 731, 400],
+      "dims": { "relevance": 4, "authenticity": 3, "audience": 4, "price_band": 2, "health": 3 }
+    },
+    {
+      "handle": "fictif.repost",
+      "name": "Repost Machine",
+      "platform": "instagram",
+      "language": "fr",
+      "channel": "instagram",
+      "followers": 90000,
+      "posts": 4000,
+      "status": "candidate",
+      "notes": "虚构：纯搬运混剪 → 一票否决",
+      "likes": [200, 150, 90, 60, 120, 80, 310, 45, 70, 55],
+      "dims": { "relevance": 2, "authenticity": 0, "audience": 2, "price_band": 0, "health": 1 },
+      "veto": ["pure_repost"]
+    }
+  ]
+}
