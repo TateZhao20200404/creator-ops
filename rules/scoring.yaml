@@ -51,11 +51,9 @@ metrics:
   fragile_ratio: 0.5
 
 # 预算与佣金（EUR / %）
-budget:
-  monthly_cap: 4500
-  approval_required_above: 1500
-  default_commission_pct: 12
-  commission_hard_cap_pct: 15
+# 真实数字属于商务机密，不随仓库分发。字段口径见 rules/budget.example.yaml，
+# 本地覆盖写到 rules/budget.local.yaml（已在 .gitignore 里）。
+budget_source: budget.local.yaml
 
 CHANGELOG:
   - "2026-12-10 v2: 第 6 维「达人层级匹配度」单列计分（满分 24）；定档改为按得分率（0.80/0.60/0.40），历史 20 分制按比例等价可比"

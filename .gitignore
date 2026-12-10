@@ -230,3 +230,7 @@ __marimo__/
 drafts/
 demo_draft*.txt
 _out/
+
+# 本地商务参数（预算/佣金真实值），不进仓库
+rules/budget.local.yaml
+

@@ -67,7 +67,8 @@ python scripts/anonymize.py --db path/to/creatorops.db --out fixtures/anonymized
 
 全部在 `rules/`：
 
-- `scoring.yaml` — 六个维度的满分（5/5/4/3/3/4，合计 24）、定档区间（得分率 ≥0.80 P0 / ≥0.60 P1 / ≥0.40 P2 / 其余 P3）、一票否决与升级、指标门槛（均赞门槛、fragile 阈值、爆款倍数）、预算与佣金红线。
+- `scoring.yaml` — 六个维度的满分（5/5/4/3/3/4，合计 24）、定档区间（得分率 ≥0.80 P0 / ≥0.60 P1 / ≥0.40 P2 / 其余 P3）、一票否决与升级、指标门槛（均赞门槛、fragile 阈值、爆款倍数）。预算与佣金只在这里声明字段来源，真实数字不进仓库。
+- `budget.example.yaml` — 预算/佣金的字段口径与占位值；要真用就复制成 `rules/budget.local.yaml` 填数（已被 .gitignore 忽略）。
 - `compose.yaml` — 字数上限、问句上限、禁词。
 - `brand.yaml` — 品牌名与产品、署名、正文必需片段、身份红线、产品默认描述。**换品牌只改这一个文件**；没有它时回落到 `brand.example.yaml`。
 - `playbook.yaml` — 话术路由：`stage × channel × lang`（可再按档位 `tiers` 收窄）→ 模板文件 + 必填变量。命中多条时取档位最窄的一条；同一人重复用同一路由时 `compose` 会提示换说法。

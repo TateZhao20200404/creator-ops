@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.3.1 — 2026-12-10
+
+公开前的两处收缩：把商务数字搬出仓库、把提交身份换成 noreply。
+
+### 变更
+
+- `rules/scoring.yaml`：`budget` 段只保留 `budget_source` 指针，真实预算/佣金值移出仓库
+- 新增 `rules/budget.example.yaml`：字段口径 + 占位值；本地用 `rules/budget.local.yaml`（已 gitignore）
+- 新增 `CONTRIBUTING.md`：个人业务工具，说明怎么用、怎么改、数据红线
+
 ## v0.3.0 — 2026-12-10
 
 补「不断档」：话术路由、一人一档时间线、去 AI 味体检。**升级要点：`compose` 不再拼模板文件名，改按 `playbook.yaml` 路由；动笔前先读历史。**
