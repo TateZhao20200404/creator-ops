@@ -16,9 +16,9 @@ def upsert_creator(conn, *, handle: str, **fields) -> None:
     with conn:
         conn.execute(
             """INSERT INTO creators (handle, platform, name, language, channel, followers, posts,
-                                     status, notes, created_at)
+                                     status, notes, created_at, discovered_from)
                VALUES (:handle, :platform, :name, :language, :channel, :followers, :posts,
-                       :status, :notes, :created_at)
+                       :status, :notes, :created_at, :discovered_from)
                ON CONFLICT(handle) DO UPDATE SET
                  platform=excluded.platform, name=excluded.name, language=excluded.language,
                  channel=excluded.channel, followers=excluded.followers, posts=excluded.posts,
@@ -34,7 +34,31 @@ def upsert_creator(conn, *, handle: str, **fields) -> None:
                 "status": fields.get("status", "candidate"),
                 "notes": fields.get("notes"),
                 "created_at": now(),
+                "discovered_from": fields.get("discovered_from"),
             },
+        )
+
+
+def find_handle(conn, handle: str) -> str | None:
+    """按主键或别名查库内已存在的 handle，用于去重。"""
+
+    row = conn.execute("SELECT handle FROM creators WHERE handle=?", (handle,)).fetchone()
+    if row:
+        return row["handle"]
+    row = conn.execute("SELECT handle FROM aliases WHERE alias=?", (handle,)).fetchone()
+    return row["handle"] if row else None
+
+
+def add_alias(conn, *, handle: str, alias: str, reason: str | None = None) -> None:
+    """记录同一账号的另一种写法（@x、主页 URL），下次再来时识别为同一人。"""
+
+    if not alias or alias == handle:
+        return
+    with conn:
+        conn.execute(
+            """INSERT INTO aliases (alias, handle, reason, created_at) VALUES (?,?,?,?)
+               ON CONFLICT(alias) DO NOTHING""",
+            (alias, handle, reason, now()),
         )
 
 
@@ -62,8 +86,8 @@ def save_score(conn, handle: str, result: dict) -> None:
     with conn:
         conn.execute(
             """INSERT INTO scores (handle, relevance, authenticity, audience, price_band, health,
-                                   total, tier, veto, escalate, missing, scored_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                   tier_level, total, max_total, ratio, tier, veto, escalate, missing, scored_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 handle,
                 result["dims"]["relevance"],
@@ -71,7 +95,10 @@ def save_score(conn, handle: str, result: dict) -> None:
                 result["dims"]["audience"],
                 result["dims"]["price_band"],
                 result["dims"]["health"],
+                result["dims"].get("tier_level", 0),
                 result["total"],
+                result["max_total"],
+                result["ratio"],
                 result["tier"],
                 json.dumps(result["veto"], ensure_ascii=False),
                 json.dumps(result["escalate"], ensure_ascii=False),
@@ -142,7 +169,7 @@ def due_followups(conn, *, within_days: int = 0) -> list[dict]:
 
 def export_markdown(conn) -> str:
     rows = conn.execute(
-        """SELECT c.handle, c.followers, c.posts, s.total, s.tier, s.scored_at,
+        """SELECT c.handle, c.followers, c.posts, s.total, s.max_total, s.tier, s.scored_at,
                   s.missing, s.veto
            FROM creators c LEFT JOIN scores s ON s.id = (
                SELECT id FROM scores WHERE handle=c.handle ORDER BY scored_at DESC, id DESC LIMIT 1)
@@ -150,8 +177,8 @@ def export_markdown(conn) -> str:
     ).fetchall()
 
     lines = [
-        "| 达人 | 粉丝 | 帖子 | 总分 | 定档 | 缺失 | 否决 | 评定时间 |",
-        "|:--|--:|--:|--:|:--|:--|:--|:--|",
+        "| 达人 | 粉丝 | 帖子 | 总分/满分 | 定档 | 缺失 | 否决 | 评定时间 |",
+        "|:--|--:|--:|:--|:--|:--|:--|:--|",
     ]
     for r in rows:
         missing = json.loads(r["missing"]) if r["missing"] else []
@@ -161,7 +188,7 @@ def export_markdown(conn) -> str:
                 h=r["handle"],
                 f=r["followers"] if r["followers"] is not None else "待补",
                 p=r["posts"] if r["posts"] is not None else "待补",
-                t=r["total"] if r["total"] is not None else "-",
+                t=(f"{r['total']}/{r['max_total']}" if r["total"] is not None else "-"),
                 tier=r["tier"] or "未评",
                 m=",".join(missing) if missing else "-",
                 v=",".join(veto) if veto else "-",

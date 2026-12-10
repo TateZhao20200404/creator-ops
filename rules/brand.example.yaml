@@ -1,0 +1,28 @@
+# 品牌配置占位示例（公开仓库用）
+#
+# 用法：复制成 brand.yaml 后改成你自己的品牌。
+# 真实品牌名、署名、产品描述不要提交到公开仓库。
+
+version: 1
+
+brand:
+  name: "YourBrand France"
+  display: "YourBrand"
+  product: "Your Product"
+  sender_name: "Your Name"
+  language_default: "fr"
+
+  signatures:
+    fr: "Your Name — YourBrand France"
+    en: "Your Name — YourBrand France"
+
+  required_fragments:
+    - "{display}"
+
+  forbidden_identity:
+    - "总部"
+    - "headquarters"
+    - "manufacturer"
+    - "制造商"
+
+  product_line: "One line about the product, no unverified claims."

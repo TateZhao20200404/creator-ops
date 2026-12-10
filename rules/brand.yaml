@@ -1,0 +1,33 @@
+# 品牌与身份口径（v2 起从代码/模板里抽出）
+#
+# 换品牌只改这一个文件；不放进环境变量，避免「忘了设就发出去」。
+# 公开仓库前，把下面的值换成占位符（见 brand.example.yaml）。
+
+version: 1
+
+brand:
+  name: "Rokid France"          # 对外署名用的名字
+  display: "Rokid"              # 必需出现在正文里的品牌词
+  product: "Rokid Glasses"
+  sender_name: "Tate"
+  language_default: "fr"
+
+  # 署名（校验器会逐字比对）
+  signatures:
+    fr: "Tate — Rokid France"
+    en: "Tate — Rokid France"
+
+  # 正文必须出现的片段（防止漏品牌/漏署名）
+  required_fragments:
+    - "{display}"
+
+  # 身份红线：出现即判 invalid
+  # Rokid = 产品品牌，星耀/我方 = 运营团队；不称制造商、不称总部
+  forbidden_identity:
+    - "总部"
+    - "headquarters"
+    - "manufacturer"
+    - "制造商"
+
+  # 产品默认描述（模板可覆盖）
+  product_line: "Un écran dans le champ de vision, traduction en direct, caméra 12 MP et prise de vue POV mains libres."

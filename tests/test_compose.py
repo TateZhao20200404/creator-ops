@@ -8,10 +8,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
-def rules():
+def r():
     from creatorops.rules import load_rules
 
-    return load_rules(ROOT / "rules")["compose"]
+    return load_rules(ROOT / "rules")
+
+
+@pytest.fixture(scope="module")
+def rules(r):
+    return r["compose"]
+
+
+@pytest.fixture(scope="module")
+def brand(r):
+    return r["brand"]
 
 
 GOOD_BODY = """Bonjour,
@@ -25,37 +35,43 @@ Tate — Rokid France
 """
 
 
-def test_good_body_passes(rules):
-    assert compose.validate(GOOD_BODY, rules, channel="dm", lang="fr") == []
+def test_good_body_passes(rules, brand):
+    assert compose.validate(GOOD_BODY, rules, brand, channel="dm", lang="fr") == []
 
 
-def test_two_questions_rejected(rules):
+def test_two_questions_rejected(rules, brand):
     body = GOOD_BODY.replace("janvier ?", "janvier ? Et quel est votre tarif ?")
-    violations = compose.validate(body, rules, channel="dm", lang="fr")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
     assert any("问句过多" in v for v in violations)
 
 
-def test_no_question_rejected(rules):
+def test_no_question_rejected(rules, brand):
     body = GOOD_BODY.replace("janvier ?", "janvier.")
-    violations = compose.validate(body, rules, channel="dm", lang="fr")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
     assert any("收尾提问" in v for v in violations)
 
 
-def test_banned_phrase_rejected(rules):
+def test_banned_phrase_rejected(rules, brand):
     body = GOOD_BODY.replace("une vidéo", "une vidéo gratuitement")
-    violations = compose.validate(body, rules, channel="dm", lang="fr")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
     assert any("禁词" in v for v in violations)
 
 
-def test_identity_redline_rejected(rules):
+def test_identity_redline_rejected(rules, brand):
     body = GOOD_BODY.replace("Rokid France", "Rokid headquarters")
-    violations = compose.validate(body, rules, channel="dm", lang="fr")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
     assert any("身份红线" in v or "署名不符" in v for v in violations)
 
 
-def test_too_long_rejected(rules):
+def test_missing_brand_word_rejected(rules, brand):
+    body = GOOD_BODY.replace("Rokid France", "Stellaris").replace("Rokid Glasses", "les lunettes")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
+    assert any("缺少必需表述" in v for v in violations)
+
+
+def test_too_long_rejected(rules, brand):
     body = GOOD_BODY + ("x" * 1200)
-    violations = compose.validate(body, rules, channel="dm", lang="fr")
+    violations = compose.validate(body, rules, brand, channel="dm", lang="fr")
     assert any("超长" in v for v in violations)
 
 
@@ -64,7 +80,7 @@ def test_render_with_missing_var_raises():
         compose.render(ROOT / "templates", "first_touch.fr.j2", {})
 
 
-def test_render_real_template(rules):
+def test_render_real_template(rules, brand):
     body = compose.render(
         ROOT / "templates",
         "first_touch.fr.j2",
@@ -79,4 +95,4 @@ def test_render_real_template(rules):
             "signature": "Tate — Rokid France",
         },
     )
-    assert compose.validate(body, rules, channel="dm", lang="fr") == []
+    assert compose.validate(body, rules, brand, channel="dm", lang="fr") == []

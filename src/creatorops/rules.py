@@ -2,6 +2,7 @@
 
 设计原则：
 - 规则是配置，不是代码里的 if；
+- 定档按「得分率」，加维度不改变历史口径的可比性；
 - 证据缺失记 0 并进 missing，绝不补猜；
 - 一票否决优先于分数。
 """
@@ -13,7 +14,7 @@ from typing import Iterable
 
 import yaml
 
-DIM_KEYS = ("relevance", "authenticity", "audience", "price_band", "health")
+DIM_KEYS = ("relevance", "authenticity", "audience", "price_band", "health", "tier_level")
 
 
 def load_yaml(path: Path | str) -> dict:
@@ -21,17 +22,33 @@ def load_yaml(path: Path | str) -> dict:
         return yaml.safe_load(fh)
 
 
+def load_brand(rules_dir: Path | str) -> dict:
+    """读品牌配置；没有 brand.yaml 就退回 brand.example.yaml 并给出提示。"""
+
+    d = Path(rules_dir)
+    for name in ("brand.yaml", "brand.example.yaml"):
+        p = d / name
+        if p.exists():
+            return load_yaml(p)["brand"]
+    return {}
+
+
 def load_rules(rules_dir: Path | str) -> dict:
     d = Path(rules_dir)
     return {
         "scoring": load_yaml(d / "scoring.yaml"),
         "compose": load_yaml(d / "compose.yaml"),
+        "brand": load_brand(d),
     }
 
 
-def tier_for(total: int, bands: Iterable[dict]) -> str:
+def max_total(scoring: dict) -> int:
+    return sum(int(v["max"]) for v in scoring["dimensions"].values())
+
+
+def tier_for(ratio: float, bands: Iterable[dict]) -> str:
     for band in bands:
-        if total >= int(band["min"]):
+        if ratio >= float(band["min_ratio"]):
             return str(band["tier"])
     return "P3"
 
@@ -43,10 +60,11 @@ def score(
     veto: Iterable[str] = (),
     escalate: Iterable[str] = (),
 ) -> dict:
-    """返回 {total, tier, dims, missing, veto, escalate, reasons}。"""
+    """返回 {total, max_total, ratio, tier, dims, missing, veto, escalate, reasons}。"""
 
     scoring = rules["scoring"]
     maxes = {k: int(v["max"]) for k, v in scoring["dimensions"].items()}
+    caps = max_total(scoring)
     known_veto = {v["id"] for v in scoring.get("veto", [])}
     known_esc = {v["id"] for v in scoring.get("escalate", [])}
 
@@ -63,18 +81,21 @@ def score(
     clean: dict[str, int] = {}
     missing: list[str] = []
     for key in DIM_KEYS:
+        if key not in maxes:
+            continue
         raw = dims.get(key)
         if raw is None:
             clean[key] = 0
             missing.append(key)
             continue
-        cap = maxes.get(key, 0)
+        cap = maxes[key]
         if not 0 <= int(raw) <= cap:
             raise ValueError(f"{key} 取值 {raw} 超出 0..{cap}")
         clean[key] = int(raw)
 
     total = sum(clean.values())
-    tier = tier_for(total, scoring["bands"])
+    ratio = round(total / caps, 4) if caps else 0.0
+    tier = tier_for(ratio, scoring["bands"])
     reasons: list[str] = []
 
     if veto_list:
@@ -88,6 +109,8 @@ def score(
 
     return {
         "total": total,
+        "max_total": caps,
+        "ratio": ratio,
         "tier": tier,
         "dims": clean,
         "missing": missing,

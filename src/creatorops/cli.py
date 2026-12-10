@@ -2,7 +2,9 @@
 
 命令一览：
   init        建库
+  discover    批量入池（种子 + 候选，自动去重）
   add         登记达人
+  enrich      采集结果 JSON → 指标入库
   measure     写入实测指标（点赞序列 → 均赞/中位/爆款率）
   score       六维打分并定档
   list        列台账
@@ -120,6 +122,7 @@ def score(
     audience: int = typer.Option(None),
     price_band: int = typer.Option(None, help="--price-band"),
     health: int = typer.Option(None),
+    tier_level: int = typer.Option(None, help="第 6 维：达人层级匹配度 0–4"),
     veto: list[str] = typer.Option(None, help="一票否决 id，可多次传"),
     escalate: list[str] = typer.Option(None, help="一票升级 id，可多次传"),
     db: Path = typer.Option(DEFAULT_DB),
@@ -133,6 +136,7 @@ def score(
         "audience": audience,
         "price_band": price_band,
         "health": health,
+        "tier_level": tier_level,
     }
     try:
         res = rules_mod.score(dims, r, veto=veto or (), escalate=escalate or ())
@@ -140,7 +144,7 @@ def score(
         typer.secho(str(exc), fg="red")
         raise typer.Exit(2)
     ledger.save_score(conn, handle, res)
-    typer.secho(f"@{handle} 总分 {res['total']} → {res['tier']}", fg="green")
+    typer.secho(f"@{handle} 总分 {res['total']}/{res['max_total']}（{res['ratio']:.0%}）→ {res['tier']}", fg="green")
     for reason in res["reasons"]:
         typer.secho(f"  · {reason}", fg="yellow")
 
@@ -175,8 +179,14 @@ def compose(
 ) -> None:
     """按模板生成草稿，跑硬约束校验并入库。"""
     conn, r = _ctx(db, DEFAULT_RULES)
+    brand = rules_mod.load_brand(DEFAULT_RULES)
     context = {k: v for k, v in (kv.split("=", 1) for kv in (var or []))}
-    context.setdefault("signature", r["compose"].get("signatures", {}).get(lang, ""))
+    context.setdefault("signature", (brand.get("signatures") or {}).get(lang, ""))
+    context.setdefault("sender_name", brand.get("sender_name", ""))
+    context.setdefault("product", brand.get("product", ""))
+    context.setdefault("display", brand.get("display", ""))
+    context.setdefault("brand", brand.get("name", ""))
+    context.setdefault("product_line", brand.get("product_line", ""))
 
     tpl = f"{stage}.{lang}.j2"
     try:
@@ -185,7 +195,7 @@ def compose(
         typer.secho(f"渲染失败：{exc}", fg="red")
         raise typer.Exit(2)
 
-    violations = compose_mod.validate(body, r["compose"], channel=channel, lang=lang)
+    violations = compose_mod.validate(body, r["compose"], brand, channel=channel, lang=lang)
     draft_id = ledger.save_draft(conn, handle=handle, stage=stage, lang=lang, body=body, violations=violations)
 
     if out:
@@ -270,6 +280,64 @@ def export(
         typer.secho(f"已写入 {out}", fg="green")
     else:
         typer.echo(text)
+
+
+@app.command()
+def discover(
+    seeds: str = typer.Option("", help="种子账号，逗号分隔（如自己或竞品号）"),
+    candidates: Path = typer.Option(..., help="候选 JSON 文件：[{handle,name,followers,notes}]"),
+    source: str = typer.Option("manual", help="来源标记：hashtag/reels/network/manual"),
+    db: Path = typer.Option(DEFAULT_DB),
+    rules_dir: Path = typer.Option(DEFAULT_RULES),
+) -> None:
+    """批量入池并去重（同 handle / 别名 / URL 变体都算重）。"""
+    from . import discover as discover_mod
+
+    conn, _ = _ctx(db, rules_dir)
+    items = json.loads(Path(candidates).read_text(encoding="utf-8"))
+    if isinstance(items, dict):
+        items = items.get("candidates", [])
+    res = discover_mod.discover(
+        conn,
+        seeds=[s for s in seeds.split(",") if s.strip()],
+        candidates=items,
+        source=source,
+    )
+    typer.secho(f"新增 {len(res['added'])} 条：{', '.join('@' + h for h in res['added']) or '-'}", fg="green")
+    for item in res["skipped"]:
+        typer.secho(f"  跳过 {item['handle']}：{item['why']}", fg="yellow")
+
+
+@app.command()
+def enrich(
+    handle: str = typer.Option(..., help="达人 handle"),
+    payload: Path = typer.Option(..., help="采集结果 JSON（followers/posts/likes/views）"),
+    db: Path = typer.Option(DEFAULT_DB),
+    rules_dir: Path = typer.Option(DEFAULT_RULES),
+) -> None:
+    """把一次采集结果转成指标入库（不含网络请求）。"""
+    from . import discover as discover_mod
+
+    conn, r = _ctx(db, rules_dir)
+    data = json.loads(Path(payload).read_text(encoding="utf-8"))
+    data.setdefault("handle", handle)
+    res = discover_mod.from_payload(data, r["scoring"])
+
+    if data.get("followers") is not None or data.get("posts") is not None:
+        ledger.upsert_creator(
+            conn,
+            handle=res["handle"],
+            followers=data.get("followers"),
+            posts=data.get("posts"),
+        )
+    for m in res["metrics"]:
+        ledger.add_metric(conn, handle=res["handle"], metric=m["metric"], value=m["value"], source=m["source"], window=m["window"])
+
+    typer.secho(f"@{res['handle']} 写入 {len(res['metrics'])} 项指标", fg="green")
+    if res["summary"] and res["summary"].get("ok"):
+        typer.echo(json.dumps(res["summary"], ensure_ascii=False))
+    for w in res["warnings"]:
+        typer.secho(f"  ! {w}", fg="yellow")
 
 
 @app.command()

@@ -1,15 +1,14 @@
 # 起草校验规则（compose 用）
 #
-# 这些不是文风建议，是硬约束：违反任何一条都会让草稿标为 invalid，send 会拒绝。
+# 硬约束，不是文风建议：违反任何一条草稿标 invalid，send 会拒绝。
+# 品牌相关的（必需片段、身份红线、署名）已移到 brand.yaml，换品牌只改那一处。
 
-version: 1
+version: 2
 
 limits:
-  # 单条私信上限（IG DM 1000），邮件留余量
-  max_chars_dm: 1000
-  max_chars_email: 4000
-  # 只问一个问题（去 AI 味 + 提高回复率）
-  max_questions: 1
+  max_chars_dm: 1000        # IG 私信上限
+  max_chars_email: 4000     # 邮件留余量
+  max_questions: 1          # 一条只问一个问题
 
 # 禁词（小写匹配；命中即 invalid）
 # 原则：不承诺未确认权益、不主动提 15%、不承诺免费寄样
@@ -21,18 +20,3 @@ banned_phrases:
   - "包运费"
   - "最快明天发货"
   - "guaranteed"
-
-# 必须出现（防止漏署名/漏身份）
-required_fragments:
-  - "Rokid"
-
-# 身份红线：不能出现的表述
-forbidden_identity:
-  - "Rokid 总部"
-  - "Rokid headquarters"
-  - "manufacturer"
-  - "制造商"
-
-signatures:
-  fr: "Tate — Rokid France"
-  en: "Tate — Rokid France"

@@ -1,4 +1,4 @@
-"""SQLite 台账：建库与连接。"""
+"""SQLite 台账：建库、迁移与连接。"""
 
 from __future__ import annotations
 
@@ -16,6 +16,14 @@ CREATE TABLE IF NOT EXISTS creators (
     posts       INTEGER,
     status      TEXT NOT NULL DEFAULT 'candidate',
     notes       TEXT,
+    created_at  TEXT NOT NULL,
+    discovered_from TEXT
+);
+
+CREATE TABLE IF NOT EXISTS aliases (
+    alias       TEXT PRIMARY KEY,
+    handle      TEXT NOT NULL REFERENCES creators(handle),
+    reason      TEXT,
     created_at  TEXT NOT NULL
 );
 
@@ -37,7 +45,10 @@ CREATE TABLE IF NOT EXISTS scores (
     audience         INTEGER NOT NULL DEFAULT 0,
     price_band       INTEGER NOT NULL DEFAULT 0,
     health           INTEGER NOT NULL DEFAULT 0,
+    tier_level       INTEGER NOT NULL DEFAULT 0,
     total            INTEGER NOT NULL,
+    max_total        INTEGER NOT NULL DEFAULT 24,
+    ratio            REAL NOT NULL DEFAULT 0,
     tier             TEXT NOT NULL,
     veto             TEXT NOT NULL DEFAULT '[]',
     escalate         TEXT NOT NULL DEFAULT '[]',
@@ -83,6 +94,16 @@ CREATE TABLE IF NOT EXISTS followups (
 );
 """
 
+# 旧库升级：补齐 v2 新增的列（ALTER 不支持 IF NOT EXISTS，用 PRAGMA 判断）
+MIGRATIONS = {
+    "creators": {"discovered_from": "TEXT"},
+    "scores": {
+        "tier_level": "INTEGER NOT NULL DEFAULT 0",
+        "max_total": "INTEGER NOT NULL DEFAULT 24",
+        "ratio": "REAL NOT NULL DEFAULT 0",
+    },
+}
+
 
 def connect(db_path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_path))
@@ -91,8 +112,26 @@ def connect(db_path: Path | str) -> sqlite3.Connection:
     return conn
 
 
-def init_db(db_path: Path | str) -> None:
+def _migrate(conn: sqlite3.Connection) -> list[str]:
+    applied: list[str] = []
+    for table, columns in MIGRATIONS.items():
+        exists = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        ).fetchone()
+        if not exists:
+            continue
+        have = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for column, ddl in columns.items():
+            if column not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                applied.append(f"{table}.{column}")
+    return applied
+
+
+def init_db(db_path: Path | str) -> list[str]:
     p = Path(db_path)
     p.parent.mkdir(parents=True, exist_ok=True)
     with connect(p) as conn:
         conn.executescript(SCHEMA)
+        applied = _migrate(conn)
+    return applied

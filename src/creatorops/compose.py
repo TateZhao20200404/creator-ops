@@ -1,6 +1,7 @@
 """起草：Jinja2 渲染 + 硬约束校验。
 
 校验不是风格建议，违规则草稿标 invalid，send 拒绝发送。
+品牌相关项（必需片段、身份红线、署名）来自 brand.yaml，不写死在代码里。
 """
 
 from __future__ import annotations
@@ -20,9 +21,30 @@ def render(template_dir: Path | str, template_name: str, context: dict) -> str:
     return env.get_template(template_name).render(**context).strip() + "\n"
 
 
-def validate(body: str, compose_rules: dict, *, channel: str = "dm", lang: str = "fr") -> list[str]:
+def _expand(text: str, brand: dict) -> str:
+    """把 {display} {name} {product} 这类占位符换成品牌值。"""
+
+    mapping = {
+        "display": brand.get("display", ""),
+        "name": brand.get("name", ""),
+        "product": brand.get("product", ""),
+    }
+    for key, value in mapping.items():
+        text = text.replace("{" + key + "}", str(value))
+    return text
+
+
+def validate(
+    body: str,
+    compose_rules: dict,
+    brand: dict | None = None,
+    *,
+    channel: str = "dm",
+    lang: str = "fr",
+) -> list[str]:
     """返回违规项列表；空列表 = 通过。"""
 
+    brand = brand or {}
     limits = compose_rules.get("limits", {})
     max_chars = int(
         limits.get("max_chars_email" if channel == "email" else "max_chars_dm", 1000)
@@ -46,15 +68,16 @@ def validate(body: str, compose_rules: dict, *, channel: str = "dm", lang: str =
         if phrase.lower() in low:
             violations.append(f"命中禁词：{phrase}")
 
-    for frag in compose_rules.get("required_fragments", []):
-        if frag.lower() not in low:
-            violations.append(f"缺少必需表述：{frag}")
+    for frag in brand.get("required_fragments", []):
+        needle = _expand(str(frag), brand)
+        if needle and needle.lower() not in low:
+            violations.append(f"缺少必需表述：{needle}")
 
-    for bad in compose_rules.get("forbidden_identity", []):
-        if bad.lower() in low:
+    for bad in brand.get("forbidden_identity", []):
+        if str(bad).lower() in low:
             violations.append(f"身份红线：{bad}")
 
-    sig = compose_rules.get("signatures", {}).get(lang)
+    sig = (brand.get("signatures") or {}).get(lang)
     if sig and sig not in text:
         violations.append(f"署名不符：应包含「{sig}」")
 

@@ -1,57 +1,62 @@
 # 评分与口径规则
 #
 # 本文件是「决策层」的唯一真相源：改了这里，score 的口径就变。
-# 改动请同时更新 CHANGELOG 段（文件末尾），否则历史定档会失去可比性。
+# 改动请同时更新文末的 CHANGELOG 段，否则历史定档会失去可比性。
 
-version: 1
+version: 2
 updated: "2026-12-10"
 
-# 六维评分卡（满分 20）
-# 注意：文档叫「六维」，但计分表只有 5 行（5+5+4+3+3=20）。
-# 第 6 项（达人层级）按原文档口径「不进分」，由快捷规则处理。
+# 六维评分卡
+# 定档按「得分率」判定（total / 满分），所以加维度不会自动改变历史口径。
 dimensions:
   relevance:      { max: 5, label: 内容相关性 }
   authenticity:   { max: 5, label: 真实性与演示能力 }
   audience:       { max: 4, label: 目标市场受众匹配 }
   price_band:     { max: 3, label: 价格带/成交证据 }
   health:         { max: 3, label: 账号健康度 }
+  # 第 6 维（v2 新增，单列计分）：按「与目标价带的匹配度」计分，不按粉丝量。
+  #   4 = 中腰部且垂直匹配、成本可控
+  #   3 = 垂直匹配，层级待核实
+  #   2 = 小达人但匹配度高（寄样优先）
+  #   1 = 头部（成本高、不放松审核）或过小（转化风险）
+  #   0 = 层级与目标不匹配 / 无证据
+  tier_level:     { max: 4, label: 达人层级匹配度 }
 
-# 定档（从高到低匹配第一个满足的区间）
+# 定档：按得分率从高到低匹配第一个满足的区间
 bands:
-  - { min: 16, tier: P0, label: 立即核实 }
-  - { min: 12, tier: P1, label: 优先核实 }
-  - { min: 8,  tier: P2, label: 常规核实 }
-  - { min: 0,  tier: P3, label: 暂缓/观察 }
+  - { min_ratio: 0.80, tier: P0, label: 立即核实 }
+  - { min_ratio: 0.60, tier: P1, label: 优先核实 }
+  - { min_ratio: 0.40, tier: P2, label: 常规核实 }
+  - { min_ratio: 0.00, tier: P3, label: 暂缓/观察 }
 
 # 一票否决：命中任意一条 → 直接 P3，且不进入核实队列
 veto:
-  - { id: pure_repost,       label: 纯搬运/低质混剪/缺乏真人真实性 }
-  - { id: data_anomaly,      label: 账号数据异常或合规风险 }
-  - { id: audience_off,      label: 受众与目标市场明显无关 }
+  - { id: pure_repost,        label: 纯搬运/低质混剪/缺乏真人真实性 }
+  - { id: data_anomaly,       label: 账号数据异常或合规风险 }
+  - { id: audience_off,       label: 受众与目标市场明显无关 }
   - { id: identity_confusion, label: 同名账号混淆/非目标本人 }
 
-# 一票升级：命中 → 至少 P1（有强证据可提到 P0）
+# 一票升级：命中 → 至少 P1
 escalate:
   - { id: price_band_evidence, label: 目标价格带有成交证据 }
   - { id: long_form_video,     label: 有长视频/深度测评能力 }
   - { id: direct_ask,          label: 达人主动询合作 }
 
-# 指标口径（enrich 用）
+# 指标口径（enrich / measure 用）
 metrics:
-  window_default: 12          # IG 近 12 帖
-  min_posts: 8                # 少于这个数不计算均赞，标 unverified
-  viral_multiplier: 3         # likes >= 3×中位 记为爆款
-  # 均赞门槛（对外报价前的最低线；仅提示，不自动否决）
+  window_default: 12
+  min_posts: 8
+  viral_multiplier: 3
   min_avg_likes: 1000
-  # 只提示不拦截：均赞过线但中位远低时，标记 fragile
-  fragile_ratio: 0.5          # median / avg < 0.5 → fragile
+  fragile_ratio: 0.5
 
-# 预算与价格带（EUR）
+# 预算与佣金（EUR / %）
 budget:
   monthly_cap: 4500
-  approval_required_above: 1500   # 单人报价超过即需审批
+  approval_required_above: 1500
   default_commission_pct: 12
-  commission_hard_cap_pct: 15     # 15% 必须单独审批，不主动提
+  commission_hard_cap_pct: 15
 
 CHANGELOG:
+  - "2026-12-10 v2: 第 6 维「达人层级匹配度」单列计分（满分 24）；定档改为按得分率（0.80/0.60/0.40），历史 20 分制按比例等价可比"
   - "2026-12-10 v1: 首版，对齐《达人核实优先级标准》v1.0 与《达人预算规则》"

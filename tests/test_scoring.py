@@ -6,48 +6,61 @@ from creatorops import rules
 
 RULES_DIR = Path(__file__).resolve().parents[1] / "rules"
 
+FULL = {"relevance": 5, "authenticity": 5, "audience": 4, "price_band": 3, "health": 3, "tier_level": 4}
+
 
 @pytest.fixture(scope="module")
 def r():
     return rules.load_rules(RULES_DIR)
 
 
+def test_max_total_is_six_dims(r):
+    assert rules.max_total(r["scoring"]) == 24
+
+
 def test_band_boundaries(r):
-    assert rules.score({"relevance": 5, "authenticity": 5, "audience": 4, "price_band": 3, "health": 3}, r)["total"] == 20
+    # 定档按得分率：0.80 / 0.60 / 0.40（满分 24）
+    assert rules.score(FULL, r)["total"] == 24
     cases = [
-        (16, "P0"),
-        (15, "P1"),
-        (12, "P1"),
-        (11, "P2"),
-        (8, "P2"),
-        (7, "P3"),
+        (24, "P0"),  # 1.000
+        (20, "P0"),  # 0.833
+        (19, "P1"),  # 0.792
+        (15, "P1"),  # 0.625
+        (14, "P2"),  # 0.583
+        (10, "P2"),  # 0.417
+        (9, "P3"),  # 0.375
+        (0, "P3"),
     ]
     for total, tier in cases:
-        # 用 relevance 承载总分（上限 5 不适用，这里直接调 tier_for）
-        assert rules.tier_for(total, r["scoring"]["bands"]) == tier
+        assert rules.tier_for(total / 24, r["scoring"]["bands"]) == tier, total
 
 
 def test_missing_dims_score_zero_and_flagged(r):
     res = rules.score({"relevance": 4, "audience": 3}, r)
     assert res["total"] == 7
+    assert res["max_total"] == 24
     assert res["tier"] == "P3"
-    assert set(res["missing"]) == {"authenticity", "price_band", "health"}
+    assert set(res["missing"]) == {"authenticity", "price_band", "health", "tier_level"}
+
+
+def test_tier_level_counts_separately(r):
+    base = {"relevance": 4, "authenticity": 4, "audience": 3, "price_band": 2, "health": 2}  # 15 / 20
+    low = rules.score({**base, "tier_level": 0}, r)
+    high = rules.score({**base, "tier_level": 4}, r)
+    assert high["total"] - low["total"] == 4
+    assert high["ratio"] > low["ratio"]
 
 
 def test_veto_forces_p3(r):
-    res = rules.score(
-        {"relevance": 5, "authenticity": 5, "audience": 4, "price_band": 3, "health": 3},
-        r,
-        veto=["pure_repost"],
-    )
-    assert res["total"] == 20
+    res = rules.score(FULL, r, veto=["pure_repost"])
+    assert res["total"] == 24
     assert res["tier"] == "P3"
     assert any("一票否决" in x for x in res["reasons"])
 
 
 def test_escalate_bumps_p2_to_p1(r):
     res2 = rules.score(
-        {"relevance": 3, "authenticity": 3, "audience": 2, "price_band": 1, "health": 2},
+        {"relevance": 3, "authenticity": 3, "audience": 2, "price_band": 1, "health": 2, "tier_level": 0},
         r,
         escalate=["direct_ask"],
     )
@@ -63,3 +76,10 @@ def test_dim_out_of_range(r):
 def test_unknown_veto_id(r):
     with pytest.raises(ValueError):
         rules.score({}, r, veto=["made_up"])
+
+
+def test_brand_falls_back_to_example(tmp_path):
+    (tmp_path / "brand.example.yaml").write_text(
+        "brand:\n  display: 'Demo'\n", encoding="utf-8"
+    )
+    assert rules.load_brand(tmp_path)["display"] == "Demo"

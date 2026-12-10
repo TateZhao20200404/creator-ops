@@ -37,9 +37,11 @@ python -m creatorops list
 | 命令 | 作用 |
 |:--|:--|
 | `init` | 建库（幂等） |
-| `add --handle X --followers 28000 --posts 1054` | 登记达人 |
+| `discover --seeds @me --candidates cand.json --source reels` | 批量入池：批次内 + 库内 + 别名三重去重 |
+| `add --handle X --followers 28000 --posts 1054` | 登记单个达人 |
+| `enrich --handle X --payload scraped.json` | 采集结果 JSON → 指标入库（含均赞/中位/爆款率/均播） |
 | `measure --handle X --likes "1200,980,760,..."` | 点赞序列 → 均赞 / 中位 / 爆款率 / 互动率；样本不足自动标 unverified |
-| `score --handle X --relevance 4 --authenticity 3 ...` | 六维打分 → P0/P1/P2/P3；支持 `--veto` / `--escalate` |
+| `score --handle X --relevance 4 --authenticity 3 --tier-level 3 ...` | 六维打分（满分 24）→ 按得分率定档；支持 `--veto` / `--escalate` |
 | `list` | 台账 Markdown 表 |
 | `compose --handle X --stage first_touch --lang fr --var k=v ...` | 渲染草稿 + 校验，存入 drafts 表 |
 | `send --handle X --stage first_touch --channel dm` | 登记一次发送（pending），重复登记会被拒绝 |
@@ -52,8 +54,11 @@ python -m creatorops list
 
 全部在 `rules/`：
 
-- `scoring.yaml` — 评分卡维度与满分、定档区间（≥16 P0 / ≥12 P1 / ≥8 P2 / 其余 P3）、一票否决与升级、指标门槛（均赞门槛、fragile 阈值、爆款倍数）、预算与佣金红线。
-- `compose.yaml` — 字数上限、问句上限、禁词、必需表述、身份红线、署名。
+- `scoring.yaml` — 六个维度的满分（5/5/4/3/3/4，合计 24）、定档区间（得分率 ≥0.80 P0 / ≥0.60 P1 / ≥0.40 P2 / 其余 P3）、一票否决与升级、指标门槛（均赞门槛、fragile 阈值、爆款倍数）、预算与佣金红线。
+- `compose.yaml` — 字数上限、问句上限、禁词。
+- `brand.yaml` — 品牌名与产品、署名、正文必需片段、身份红线、产品默认描述。**换品牌只改这一个文件**；没有它时回落到 `brand.example.yaml`。
+
+定档按**得分率**而不是绝对分：以后再加维度或调满分，历史定档仍可比。
 
 改完跑 `pytest`：`tests/` 里锁了定档边界、否决优先级、草稿校验的关键行为。**规则改动要写进 `scoring.yaml` 末尾的 CHANGELOG 段**，否则历史定档失去可比性。
 
@@ -66,13 +71,23 @@ python -m creatorops list
 ## Roadmap
 
 - [x] P0：规则引擎 + 指标 + 起草校验 + 台账 + 导出 + 测试
-- [ ] P1：`discover` 候选发现、`enrich` 采集适配（需自行确认平台条款）、去重
+- [x] P1：`discover` 批量入池与三重去重、`enrich` 采集结果导入（不发网络请求，条款由使用者确认）
 - [ ] P2：邮件通道（SMTP/IMAP）、回执自动核验
 - [ ] P3：预算台账、周报生成、话术 A/B 统计
 
-## 已知口径说明
+## 第六维：达人层级匹配度
 
-评分卡文档习惯称「六维」，但计分表只有 5 行（5+5+4+3+3=20）。本工具按 5 维计分，第 6 项（达人层级）按原文口径「不进分」，留给快捷规则处理。
+第 6 维（`tier_level`，满分 4）按**与目标价带的匹配度**计分，不按粉丝量：
+
+| 分 | 含义 |
+|--:|:--|
+| 4 | 中腰部且垂直匹配、成本可控 |
+| 3 | 垂直匹配，层级待核实 |
+| 2 | 小达人但匹配度高（寄样优先） |
+| 1 | 头部（成本高、不放松审核）或过小（转化风险） |
+| 0 | 层级与目标不匹配 / 无证据 |
+
+粉丝量只用来算互动率，不参与定档。
 
 ## License
 
