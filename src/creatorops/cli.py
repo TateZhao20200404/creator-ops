@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -29,10 +30,11 @@ from .db import connect, init_db
 
 app = typer.Typer(add_completion=False, help="达人筛选与触达管道（本地优先）")
 
-DEFAULT_DB = Path("creatorops.db")
-DEFAULT_RULES = Path("rules")
-DEFAULT_TEMPLATES = Path("templates")
-DEFAULT_ARCHIVES = Path("archives")
+# 默认路径可用环境变量覆盖，方便接进既有知识库而不改代码
+DEFAULT_DB = Path(os.environ.get("CREATOROPS_DB", "creatorops.db"))
+DEFAULT_RULES = Path(os.environ.get("CREATOROPS_RULES", "rules"))
+DEFAULT_TEMPLATES = Path(os.environ.get("CREATOROPS_TEMPLATES", "templates"))
+DEFAULT_ARCHIVES = Path(os.environ.get("CREATOROPS_ARCHIVES", "archives"))
 
 
 def _ctx(db: Path, rules_dir: Path):
