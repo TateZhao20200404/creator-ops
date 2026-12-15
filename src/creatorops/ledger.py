@@ -184,12 +184,22 @@ def record_send(conn, *, handle: str, stage: str, channel: str, draft_id: int | 
     return int(cur.lastrowid)
 
 
-def verify_send(conn, send_id: int, *, ok: bool, evidence: str | None = None) -> None:
+def verify_send(conn, send_id: int, *, ok: bool, evidence: str | None = None) -> bool:
+    """本次有更新返回 True；同一结论返回 False。已有相反结论时拒绝改写。"""
+    receipt = "sent" if ok else "failed"
     with conn:
-        conn.execute(
-            "UPDATE sends SET receipt=?, evidence=? WHERE id=?",
-            ("sent" if ok else "failed", evidence, send_id),
+        cur = conn.execute(
+            "UPDATE sends SET receipt=?, evidence=? WHERE id=? AND receipt='pending'",
+            (receipt, evidence, send_id),
         )
+        if cur.rowcount == 1:
+            return True
+        row = conn.execute("SELECT receipt FROM sends WHERE id=?", (send_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"未找到 {send_id} 号记录")
+        if row["receipt"] == receipt:
+            return False
+        raise ValueError(f"send_id={send_id} 结论冲突，未改写原记录")
 
 
 def schedule_followup(conn, *, handle: str, stage: str, due_at: str, round_no: int = 1, note: str | None = None) -> None:

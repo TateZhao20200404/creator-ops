@@ -84,7 +84,7 @@ python scripts/anonymize.py --db path/to/creatorops.db --out fixtures/anonymized
 ## 三条护栏
 
 1. **不重复发**：同一个 `handle + stage` 最多一条 `pending`/`sent`（SQLite 部分唯一索引强制）。要再联系就换 stage，例如 `followup_1`。
-2. **不认 toast**：`send` 只写 `pending`；必须 `verify --ok` 才变 `sent`，判据不成立就记 `failed` 并停手。
+2. **不认 toast**：`send` 只写 `pending`。`verify` 只改待确认记录：编号不存在就退出且不报成功；同一结论再确认不改写；改口报冲突并保留原记录。
 3. **缺证据不猜**：打分时没给的维度记 0 并进 `missing`，不自动补中位数。
 4. **不断档**：`compose` 动笔前先读该人最近 3 条沟通（档案优先、台账兜底），`log` 把每次交流写回档案时间线；档案是 Markdown 表格，人看得懂也适合 git diff。
 

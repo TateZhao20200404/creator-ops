@@ -321,9 +321,19 @@ def verify(
     evidence: str = typer.Option(None, help="证据描述，如 线程 7→8 且正文完整"),
     db: Path = typer.Option(DEFAULT_DB),
 ) -> None:
-    """回执判定：不成立就标 failed 并停手（不许再点一次发送）。"""
+    """回执判定：只改待确认记录；缺号、重复和改口都不报成新结果。"""
     conn, _ = _ctx(db, DEFAULT_RULES)
-    ledger.verify_send(conn, send_id, ok=ok, evidence=evidence)
+    try:
+        updated = ledger.verify_send(conn, send_id, ok=ok, evidence=evidence)
+    except LookupError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(2) from exc
+    except ValueError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(2) from exc
+    if not updated:
+        typer.echo(f"send_id={send_id} 已确认，无需重复写入")
+        return
     typer.secho(f"send_id={send_id} → {'sent' if ok else 'failed'}", fg="green" if ok else "red")
 
 
