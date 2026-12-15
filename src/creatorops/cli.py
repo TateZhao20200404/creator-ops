@@ -24,11 +24,13 @@ from pathlib import Path
 import typer
 
 from . import compose as compose_mod
-from . import journal, ledger, metrics, playbook as playbook_mod, rules as rules_mod
+from . import journal, lark as lark_mod, ledger, metrics, playbook as playbook_mod, rules as rules_mod
 from . import style as style_mod
 from .db import connect, init_db
 
 app = typer.Typer(add_completion=False, help="达人筛选与触达管道（本地优先）")
+lark_app = typer.Typer(no_args_is_help=True, help="Lark 通道：会话列表 / 读消息 / 发文本（需应用凭据，凭据不入库）")
+app.add_typer(lark_app, name="lark")
 
 # 默认路径可用环境变量覆盖，方便接进既有知识库而不改代码
 DEFAULT_DB = Path(os.environ.get("CREATOROPS_DB", "creatorops.db"))
@@ -531,5 +533,116 @@ def style(
         raise typer.Exit(1)
 
 
+
+# ---------------------------------------------------------------- Lark 通道
+
+def _lark_client():
+    try:
+        return lark_mod.from_env()
+    except lark_mod.LarkError as exc:
+        typer.secho(str(exc), fg="red")
+        raise typer.Exit(2)
+
+
+def _lark_guard(fn):
+    try:
+        return fn()
+    except lark_mod.LarkError as exc:
+        typer.secho(str(exc), fg="red")
+        raise typer.Exit(1)
+
+
+@lark_app.command("test")
+def lark_test() -> None:
+    """取 token 并拉一次会话列表，确认凭据和 im 权限。"""
+    client = _lark_client()
+    res = _lark_guard(client.ping)
+    typer.secho(f"Lark 通道可用：token=ok，可见会话 {res['chats_visible']} 个（仅展示前 1 个）", fg="green")
+
+
+@lark_app.command("chats")
+def lark_chats(limit: int = typer.Option(50, help="最多列多少个会话")) -> None:
+    """列出应用可见的会话（群 / 单聊）。"""
+    client = _lark_client()
+    data = _lark_guard(lambda: client.list_chats(page_size=min(limit, 100)))
+    items = data.get("items", [])[:limit]
+    if not items:
+        typer.echo("没有可见会话。")
+        return
+    for it in items:
+        typer.echo(f"{it.get('chat_id')}  {it.get('chat_type', '')}  {it.get('name', '')}")
+
+
+@lark_app.command("read")
+def lark_read(
+    chat_id: str = typer.Option(None, "--chat-id", help="会话 id（oc_…）"),
+    chat_name: str = typer.Option(None, "--chat-name", help="按会话名找"),
+    limit: int = typer.Option(20, help="最多读多少条，默认 20"),
+) -> None:
+    """读某个会话的最近消息（倒序）。"""
+    client = _lark_client()
+    cid = chat_id
+    if not cid:
+        if not chat_name:
+            typer.secho("要给 --chat-id 或 --chat-name 之一（先跑 `creatorops lark chats`）", fg="red")
+            raise typer.Exit(2)
+        hit = _lark_guard(lambda: client.find_chat_by_name(chat_name))
+        if not hit:
+            typer.secho(f"没找到名为「{chat_name}」的会话", fg="red")
+            raise typer.Exit(2)
+        cid = hit["chat_id"]
+    data = _lark_guard(lambda: client.list_messages(cid, page_size=min(limit, 50)))
+    items = data.get("items", [])[:limit]
+    if not items:
+        typer.echo("这个会话里没有消息，或应用没有消息读取权限。")
+        return
+    for m in items:
+        typer.echo(lark_mod.format_message(m))
+
+
+@lark_app.command("send")
+def lark_send(
+    chat_id: str = typer.Option(None, "--chat-id", help="会话 id（oc_…）"),
+    chat_name: str = typer.Option(None, "--chat-name", help="按会话名找"),
+    to: str = typer.Option(None, help="直接给接收方 id（配 --receive-id-type）"),
+    receive_id_type: str = typer.Option("chat_id", help="chat_id / open_id / user_id / email / union_id"),
+    file: Path = typer.Option(None, "--file", help="从文本文件读正文"),
+    text: str = typer.Option(None, "--text", help="直接给正文"),
+    confirm: bool = typer.Option(False, "--confirm", help="确认发送；不加只打印预览并退出 2"),
+) -> None:
+    """发一条纯文本消息。必须带 --confirm 才会真的发出。"""
+    if file:
+        body = Path(file).read_text(encoding="utf-8")
+    elif text:
+        body = text
+    else:
+        typer.secho("要给 --file 或 --text", fg="red")
+        raise typer.Exit(2)
+    if not (chat_id or chat_name or to):
+        typer.secho("要给 --chat-id / --chat-name / --to 之一", fg="red")
+        raise typer.Exit(2)
+
+    if not confirm:
+        target = chat_id or chat_name or to
+        typer.secho(f"预览（未发送，需加 --confirm）→ {receive_id_type}:{target}", fg="yellow")
+        typer.echo(body)
+        raise typer.Exit(2)
+
+    client = _lark_client()
+    rid_type, rid = receive_id_type, to or chat_id or ""
+    if chat_name and not chat_id:
+        hit = _lark_guard(lambda: client.find_chat_by_name(chat_name))
+        if not hit:
+            typer.secho(f"没找到名为「{chat_name}」的会话", fg="red")
+            raise typer.Exit(2)
+        rid, rid_type = hit["chat_id"], "chat_id"
+    res = _lark_guard(lambda: client.send_text(rid_type, rid, body))
+    typer.secho(
+        f"已调用发送：message_id={res.get('message_id', '?')} chat_id={res.get('chat_id', rid)}",
+        fg="green",
+    )
+    typer.secho("提醒：接口返回成功不等于对方读到；真正验收看会话里有没有这条消息。", fg="yellow")
+
 if __name__ == "__main__":
     app()
+

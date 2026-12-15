@@ -52,6 +52,10 @@ python -m creatorops list
 | `followup --within 1` | 到期未跟进清单 |
 | `export --md` / `--watchlist` | 导出可回填知识库的片段 |
 | `seed --file data.json` | 批量灌入（示例与测试用） |
+| `lark test` | 取应用 token 并拉一次会话列表，确认凭据与 im 权限 |
+| `lark chats --limit 20` | 列出应用可见的会话（群 / 单聊） |
+| `lark read --chat-name "…" --limit 20` | 读某个会话的最近消息 |
+| `lark send --chat-name "…" --text "…" --confirm` | 发一条纯文本；不带 `--confirm` 只预览 |
 
 ## 把真实结果带进仓库
 
@@ -88,6 +92,7 @@ python scripts/anonymize.py --db path/to/creatorops.db --out fixtures/anonymized
 
 - [x] P0：规则引擎 + 指标 + 起草校验 + 台账 + 导出 + 测试
 - [x] P1：`discover` 批量入池与三重去重、`enrich` 采集结果导入（不发网络请求，条款由使用者确认）
+- [x] P2 前半：Lark 通道（`lark test|chats|read|send`，需应用凭据，凭据不入库）
 - [ ] P2：邮件通道（SMTP/IMAP）、回执自动核验
 - [x] P1.5：话术路由（playbook.yaml）、一人一档时间线读写（`timeline` / `log`）、去 AI 味体检（`style`）
 - [ ] P3：预算台账、周报生成、话术 A/B 统计
@@ -128,6 +133,39 @@ creatorops style --file drafts/alice.txt --lang fr --strict # CI 用，有提示
 ```
 
 `compose` 默认也会跑一遍（`--no-style` 关掉），`--strict-style` 把它升格为违规。
+
+## Lark 通道（可选）
+
+用 Lark（飞书国际版）自建应用的 tenant token 读会话、读消息、发纯文本，走的是开放平台 IM 接口，只用标准库。
+
+应用后台需要开通的权限（按你实际用的能力最小化授权）：
+
+| 能力 | 需要的权限 |
+|:--|:--|
+| `lark test` / `lark chats` | `im:chat:readonly`（或 `im:chat:read`） |
+| `lark read` | `im:message:readonly`（或 `im:message:read`） |
+| `lark send` | `im:message:send_as_bot`，且机器人要在该会话里 |
+
+凭据只放本地环境变量或 `~/.creatorops/lark.env`，**不进仓库**：
+
+```bash
+# 环境变量
+export CREATOROPS_LARK_APP_ID="cli_…"
+export CREATOROPS_LARK_APP_SECRET="…"
+export CREATOROPS_LARK_BASE="https://open.larksuite.com"   # 可选，默认就是这个
+
+# 或写文件（更省事，但记得自己看好权限）
+# ~/.creatorops/lark.env 里一行一个 KEY=VALUE
+```
+
+```bash
+creatorops lark test                          # token 通不通、会话可见几个
+creatorops lark chats --limit 20              # 拿 chat_id
+creatorops lark read --chat-name "客户群" --limit 20
+creatorops lark send --chat-id oc_… --file drafts/msg.txt --confirm
+```
+
+边界写在代码里：`send` 不带 `--confirm` 只打印预览并退出；接口返回成功只代表调用成功，**不等于对方读到**——真正验收还是看会话里有没有这条消息。凭据被截图或贴进聊天后，到开发者后台重新生成一次 Secret 即可让旧的失效。
 
 ## License
 

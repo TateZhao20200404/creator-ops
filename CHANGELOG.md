@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.4.0 — 2026-12-15
+
+新增 Lark 通道：用应用凭据读会话、读消息、发纯文本（可选功能，不配凭据不影响其余命令）。
+
+### 变更
+
+- 新增 `src/creatorops/lark.py`：`LarkClient`（tenant token 缓存 + 自动刷新）、`list_chats` / `find_chat_by_name` / `list_messages` / `send_text`、`message_text` 与 `format_message` 摘要；只用标准库
+- 新增 CLI：`creatorops lark test | chats | read | send`
+  - 凭据从 `CREATOROPS_LARK_APP_ID` / `CREATOROPS_LARK_APP_SECRET`（可选 `CREATOROPS_LARK_BASE`）或 `~/.creatorops/lark.env` 读，**不进仓库**
+  - `send` 不带 `--confirm` 只打印预览并 `exit 2`
+  - 接口返回成功不等于对方已读，代码注释与 README 都写明要靠会话里实际出现来验收
+- 新增 `tests/test_lark.py`（假 transport：token 缓存、chats/find、messages、send payload、错误码、env 文件）
+
 ## v0.3.1 — 2026-12-10
 
 公开前的两处收缩：把商务数字搬出仓库、把提交身份换成 noreply。
