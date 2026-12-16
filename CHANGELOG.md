@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.4.2 — 2026-12-16
+
+项目内验证 skill + 功能地图 + 只读体检脚本（只加文档与脚本，不改任何命令行为）。
+
+### 变更
+
+- 新增 `.cursor/skills/verify-creatorops/SKILL.md`：Launch / Doctor / Drive / Evidence / Cleanup / Helpers
+- 新增 `.cursor/skills/verify-creatorops/references/features/`：功能地图索引 + 5 个用户可见功能（指标与六维打分、草稿生成与文风体检、发送登记与回执判定、到期未跟进、批量入池与去重）
+- 新增 `scripts/verify_doctor.py`：只读体检（Python 版本、import、rules 四个 YAML 可解析、样例 fixture、可选 `--db` 查表结构）
+- 新增 `scripts/verify_proof.ps1`：在 `_out/verify/verify.db` 隔离库上端到端跑通一条路径（doctor → init → seed → list → compose → send → verify → followup），输出写入证据文件
+- 证据留档：`.cursor/skills/verify-creatorops/evidence/2026-12-16.txt`
+
 ## v0.4.1 — 2026-12-15
 
 回执确认只改待确认记录，命令提示与实际写入保持一致。

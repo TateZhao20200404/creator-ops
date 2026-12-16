@@ -1,0 +1,61 @@
+== creator-ops verification evidence ==
+
+> python scripts/verify_doctor.py
+ok   Python 3.14.7
+ok   import creatorops（PYTHONPATH=src 或已 pip install -e .）
+ok   rules/scoring.yaml 存在且可解析
+ok   rules/compose.yaml 存在且可解析
+ok   rules/playbook.yaml 存在且可解析
+ok   rules/brand.yaml 存在且可解析
+ok   样例 fixture 可读（3 个虚构达人）
+
+体检通过，可以驱动。
+
+> init
+已就绪：_out\verify\verify.db
+
+> seed
+@fictif.bricolage: 14 → P2
+@fictif.voyage: 16 → P1
+@fictif.repost: 5 → P3
+已灌入 3 条
+
+> list
+| 达人 | 粉丝 | 帖子 | 总分/满分 | 定档 | 缺失 | 否决 | 评定时间 |
+|:--|--:|--:|:--|:--|:--|:--|:--|
+| @fictif.voyage | 61000 | 233 | 16/24 | P1 | tier_level | - | 2026-12-16 |
+| @fictif.bricolage | 28000 | 1054 | 14/24 | P2 | tier_level | - | 2026-12-16 |
+| @fictif.repost | 90000 | 4000 | 5/24 | P3 | tier_level | pure_repost | 2026-12-16 |
+
+> compose
+路由：first_touch_dm_fr → first_touch.fr.j2
+没有历史沟通记录（首联）
+已写入 _out\verify\draft.txt（draft_id=1）
+校验通过（377 字符）
+
+> send
+已登记 send_id=1（pending，未判定成功）
+下一步：发送完成后用 `creatorops verify --send-id` 按硬规则判定
+
+> verify
+send_id=1 → sent
+
+> followup
+没有到期未跟进。
+
+== db state ==
+sends [(1, 'first_touch', 'sent')]
+drafts [(1, 'first_touch_dm_fr')]
+
+== draft file ==
+Bonjour,
+
+Je suis Tate, en charge des partenariats créateurs pour Rokid France. J'ai regardé l'idée de votre dernière vidéo — votre façon de raconter les voyages me séduit.
+
+Un écran dans le champ de vision, traduction en direct, caméra 12 MP et prise de vue POV mains libres.
+
+Seriez-vous disponible pour un test de nos lunettes en janvier ?
+
+Bien à vous,
+Tate — Rokid France
+
