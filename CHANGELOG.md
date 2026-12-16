@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.5.0 — 2026-12-16
+
+中位为主、分层门槛；知识库四处台账审计与去重。
+
+### 变更
+
+- `rules/scoring.yaml` v3：`metrics.primary = median_likes`；新增 `median_gates`（P0≥3000 / P1≥1500 / P2≥600 / P3<600）；`min_avg_likes` 仅作参照，不再当门槛
+- `rules.median_gate()` / `rules.apply_median_gate()`：中位门槛；`score` 定档后按中位封顶（只降不升，中位缺失不触发）
+- `measure` 打印「中位 X → P1（≥1500）」；`enrich` 的警告改为中位门槛提示，均赞只作参照
+- 新模块 `creatorops.vault` + 命令 `vault-audit --vault <根目录> [--json] [--import-missing]`：扫 db / 达人档案表 / 一人一档 / 重点监视四处台账，报差异、近似重复（写法不同）、无 handle 条目；`--import-missing` 把只出现在别处的 handle 补进 db（candidate，标来源）
+- 测试：新增 `tests/test_vault.py`
+
 ## v0.4.2 — 2026-12-16
 
 项目内验证 skill + 功能地图 + 只读体检脚本（只加文档与脚本，不改任何命令行为）。
@@ -113,3 +125,4 @@
 - 命令：`init / add / measure / score / list / compose / send / verify / followup / export / seed`
 - 测试：18 条
 - 文档：README、DATA-POLICY、LICENSE（MIT）、虚构 fixtures
+

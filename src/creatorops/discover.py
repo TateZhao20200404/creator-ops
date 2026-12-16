@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from . import metrics
+from . import metrics, rules
 
 HOST_RE = re.compile(r"^(?:https?://)?(?:www\.)?instagram\.com/", re.IGNORECASE)
 
@@ -138,8 +138,13 @@ def from_payload(payload: dict, scoring_rules: dict) -> dict:
                     out["metrics"].append({"metric": key, "value": float(res[key]), "source": "measured", "window": res["window"]})
             if res.get("fragile"):
                 out["warnings"].append("fragile：中位/均赞 < 0.5，靠爆款拉动")
+            gate = rules.median_gate(res.get("median_likes"), scoring_rules)
+            if gate:
+                out["warnings"].append(
+                    f"中位门槛：中位 {res['median_likes']:g} → 最高 {gate['tier']}（≥{gate['min_median']:g}）"
+                )
             if followers and res["avg_likes"] < float(cfg.get("min_avg_likes", 0)):
-                out["warnings"].append(f"均赞 {res['avg_likes']} 低于门槛 {cfg.get('min_avg_likes')}")
+                out["warnings"].append(f"参照：均赞 {res['avg_likes']:g} 低于旧均赞门槛 {cfg.get('min_avg_likes')}")
         else:
             out["warnings"].append(f"未成算：{res.get('reason')}")
             out["metrics"].append({"metric": "avg_likes", "value": 0.0, "source": "unverified", "window": None})

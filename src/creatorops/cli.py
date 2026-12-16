@@ -114,8 +114,12 @@ def measure(
         if key in res:
             ledger.add_metric(conn, handle=handle, metric=key, value=float(res[key]), source="measured", window=res["window"])
     typer.secho(json.dumps(res, ensure_ascii=False), fg="green")
-    if res["avg_likes"] < float(mcfg.get("min_avg_likes", 0)):
-        typer.secho(f"提示：均赞 {res['avg_likes']} 低于门槛 {mcfg.get('min_avg_likes')}", fg="yellow")
+    gate = rules_mod.median_gate(res.get("median_likes"), r["scoring"])
+    if gate:
+        typer.secho(
+            f"中位门槛：中位 {res['median_likes']:g} → {gate['tier']}（≥{gate['min_median']:g}）",
+            fg="cyan",
+        )
     if res.get("fragile"):
         typer.secho("提示：中位/均赞 < 0.5，判为 fragile（靠爆款拉动），不建议按付费签", fg="yellow")
 
@@ -149,19 +153,26 @@ def score(
     except ValueError as exc:
         typer.secho(str(exc), fg="red")
         raise typer.Exit(2)
+    # 中位门槛（2026-12-16）：分数定档后按中位点赞封顶
+    m = ledger.latest_metrics(conn, handle)
+    avg = (m.get("avg_likes") or {}).get("value")
+    med = (m.get("median_likes") or {}).get("value")
+    if med is not None:
+        gated, note = rules_mod.apply_median_gate(res["tier"], float(med), r["scoring"])
+        if note:
+            res["tier"] = gated
+            res["reasons"] = list(res.get("reasons") or []) + [note]
+
     ledger.save_score(conn, handle, res)
     typer.secho(f"@{handle} 总分 {res['total']}/{res['max_total']}（{res['ratio']:.0%}）→ {res['tier']}", fg="green")
     for reason in res["reasons"]:
         typer.secho(f"  · {reason}", fg="yellow")
 
     # 只提示不拦截：指标层面的风险单独说，不改变定档
-    m = ledger.latest_metrics(conn, handle)
-    min_avg = float(r["scoring"]["metrics"].get("min_avg_likes", 0))
-    avg = (m.get("avg_likes") or {}).get("value")
-    med = (m.get("median_likes") or {}).get("value")
-    if avg is not None and avg < min_avg:
-        typer.secho(f"  ! 均赞 {avg} 低于门槛 {min_avg}", fg="yellow")
-    if avg and med and (med / avg) < float(r["scoring"]["metrics"].get("fragile_ratio", 0.5)):
+    mcfg = r["scoring"]["metrics"]
+    if med is not None:
+        typer.secho(f"  中位 {med:g}（主指标）｜均赞 {avg if avg is not None else '待补'}（仅参照）", fg="cyan")
+    if avg and med and (med / avg) < float(mcfg.get("fragile_ratio", 0.5)):
         typer.secho(f"  ! fragile：中位 {med} / 均赞 {avg} < 0.5（靠爆款拉动，慎按付费签）", fg="yellow")
 
 
@@ -373,6 +384,28 @@ def export(
         typer.secho(f"已写入 {out}", fg="green")
     else:
         typer.echo(text)
+
+
+@app.command("vault-audit")
+def vault_audit(
+    vault: Path = typer.Option(..., help="知识库根目录（含 星耀/ 与 邮件整理/）"),
+    db: Path = typer.Option(DEFAULT_DB),
+    as_json: bool = typer.Option(False, "--json", help="输出 JSON"),
+    import_missing: bool = typer.Option(False, "--import-missing", help="把只在别处出现的 handle 补进 db（candidate）"),
+) -> None:
+    """四处台账（db / 档案表 / 一人一档 / 重点监视）差异与去重检查。"""
+    from . import vault as vault_mod
+
+    report = vault_mod.scan(vault, db)
+    if import_missing:
+        conn, _ = _ctx(db, DEFAULT_RULES)
+        res = vault_mod.import_missing(conn, report)
+        report["imported"] = res["added"]
+        typer.secho(f"补进 db {len(res['added'])} 条" + ("：" + ", ".join("@" + h for h in res["added"]) if res["added"] else ""), fg="green")
+    if as_json:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        typer.echo(vault_mod.format_report(report))
 
 
 @app.command()

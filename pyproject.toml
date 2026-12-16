@@ -1,6 +1,6 @@
 [project]
 name = "creator-ops"
-version = "0.4.2"
+version = "0.5.0"
 description = "Creator screening & outreach pipeline for brand-side BD teams (local-first CLI)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,3 +32,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+

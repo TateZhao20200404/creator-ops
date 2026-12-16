@@ -63,6 +63,57 @@ def tier_for(ratio: float, bands: Iterable[dict]) -> str:
     return "P3"
 
 
+TIER_ORDER = ("P0", "P1", "P2", "P3")
+
+
+def tier_rank(tier: str) -> int:
+    """档位序号，越小越优先；未知档位按最低算。"""
+
+    try:
+        return TIER_ORDER.index(str(tier))
+    except ValueError:
+        return len(TIER_ORDER) - 1
+
+
+def median_gate(median_likes: float | None, scoring: dict) -> dict | None:
+    """中位点赞 → 门槛档位 {tier, min_median}；没配置门槛或没有中位数时返回 None。"""
+
+    gates = (scoring.get("metrics") or {}).get("median_gates") or []
+    if median_likes is None or not gates:
+        return None
+    ordered = sorted(gates, key=lambda g: float(g["min_median"]), reverse=True)
+    for gate in ordered:
+        if float(median_likes) >= float(gate["min_median"]):
+            return {"tier": str(gate["tier"]), "min_median": float(gate["min_median"])}
+    return {"tier": "P3", "min_median": 0.0}
+
+
+def median_gate_threshold(tier: str, scoring: dict) -> float | None:
+    for gate in (scoring.get("metrics") or {}).get("median_gates") or []:
+        if str(gate["tier"]) == str(tier):
+            return float(gate["min_median"])
+    return None
+
+
+def apply_median_gate(tier: str, median_likes: float | None, scoring: dict) -> tuple[str, str | None]:
+    """门槛封顶：定档不得高于中位点赞能支撑的档位。
+
+    返回 (定档, 说明)。说明为 None 表示没触发（或中位数未知，不动档位）。
+    """
+
+    gate = median_gate(median_likes, scoring)
+    if gate is None:
+        return tier, None
+    if tier_rank(gate["tier"]) > tier_rank(tier):
+        need = median_gate_threshold(tier, scoring)
+        need_txt = f"≥{need:g}" if need is not None else "?"
+        return gate["tier"], (
+            f"中位门槛：中位点赞 {median_likes:g} 未达 {tier} 门槛（{need_txt}），"
+            f"定档下调为 {gate['tier']}"
+        )
+    return tier, None
+
+
 def score(
     dims: dict[str, int | None],
     rules: dict,

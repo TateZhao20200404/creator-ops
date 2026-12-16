@@ -83,3 +83,22 @@ def test_brand_falls_back_to_example(tmp_path):
         "brand:\n  display: 'Demo'\n", encoding="utf-8"
     )
     assert rules.load_brand(tmp_path)["display"] == "Demo"
+
+
+def test_median_gate_respects_tiers(r):
+    s = r["scoring"]
+    assert rules.median_gate(4000, s)["tier"] == "P0"
+    assert rules.median_gate(1500, s)["tier"] == "P1"
+    assert rules.median_gate(600, s)["tier"] == "P2"
+    assert rules.median_gate(599, s)["tier"] == "P3"
+    assert rules.median_gate(None, s) is None
+
+
+def test_median_gate_caps_tier_down_only(r):
+    s = r["scoring"]
+    tier, note = rules.apply_median_gate("P0", 1046, s)
+    assert tier == "P2" and "未达 P0 门槛" in note
+    tier, note = rules.apply_median_gate("P1", 3491, s)
+    assert tier == "P1" and note is None
+    tier, note = rules.apply_median_gate("P3", 5000, s)
+    assert tier == "P3" and note is None

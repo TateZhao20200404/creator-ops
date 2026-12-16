@@ -3,8 +3,8 @@
 # 本文件是「决策层」的唯一真相源：改了这里，score 的口径就变。
 # 改动请同时更新文末的 CHANGELOG 段，否则历史定档会失去可比性。
 
-version: 2
-updated: "2026-12-10"
+version: 3
+updated: "2026-12-16"
 
 # 六维评分卡
 # 定档按「得分率」判定（total / 满分），所以加维度不会自动改变历史口径。
@@ -47,8 +47,17 @@ metrics:
   window_default: 12
   min_posts: 8
   viral_multiplier: 3
-  min_avg_likes: 1000
   fragile_ratio: 0.5
+  # 2026-12-16 拍板：中位点赞为主，分档设门槛。均赞只作参照，不再当门槛。
+  # 门槛的含义：该达人最高只能定到「中位点赞达到的那一档」；分数再高也不越档。
+  primary: median_likes
+  median_gates:
+    - { tier: P0, min_median: 3000 }
+    - { tier: P1, min_median: 1500 }
+    - { tier: P2, min_median: 600 }
+    - { tier: P3, min_median: 0 }
+  # 旧口径字段，保留仅用于参照打印，不参与定档
+  min_avg_likes: 1000
 
 # 预算与佣金（EUR / %）
 # 真实数字属于商务机密，不随仓库分发。字段口径见 rules/budget.example.yaml，
@@ -56,5 +65,6 @@ metrics:
 budget_source: budget.local.yaml
 
 CHANGELOG:
+  - "2026-12-16 v3: 主指标改为中位点赞，分层设门槛（P0≥3000 / P1≥1500 / P2≥600 / P3<600）；定档不得高于门槛档；均赞只作参照不再当门槛"
   - "2026-12-10 v2: 第 6 维「达人层级匹配度」单列计分（满分 24）；定档改为按得分率（0.80/0.60/0.40），历史 20 分制按比例等价可比"
   - "2026-12-10 v1: 首版，对齐《达人核实优先级标准》v1.0 与《达人预算规则》"

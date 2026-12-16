@@ -51,6 +51,7 @@ python -m creatorops list
 | `verify --send-id 1 --ok --evidence "线程 7→8"` | 按最终状态判定成功/失败 |
 | `followup --within 1` | 到期未跟进清单 |
 | `export --md` / `--watchlist` | 导出可回填知识库的片段 |
+| `vault-audit --vault <库根目录>` | 核对 db / 档案表 / 一人一档 / 重点监视四处台账的差异与近似重复；`--import-missing` 把只在别处出现的 handle 补进 db |
 | `seed --file data.json` | 批量灌入（示例与测试用） |
 | `lark test` | 取应用 token 并拉一次会话列表，确认凭据与 im 权限 |
 | `lark chats --limit 20` | 列出应用可见的会话（群 / 单聊） |
